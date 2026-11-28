@@ -1,7 +1,7 @@
 #!/bin/sh
 # The check: the prover's own tests (what it reads, refuses and proves of the classes written for
-# them, and the audit refusing claims made to cheat); then gosh's proofs, run by this prover, where
-# gosh is beside this project. Success prints "check: PASS". It refuses to start without what it
+# them, and the audit refusing claims made to cheat); then gosh's proofs, run by this prover, of gosh
+# at the commit tools/gosh.commit names, from the checkout beside this project. Success prints "check: PASS". It refuses to start without what it
 # needs (SE1/T2).
 #
 #     tools/check.sh          everything: what a merge is held to
@@ -9,7 +9,7 @@
 #
 # gosh's proofs stand in gosh, beside its classes, and gosh runs them by its tools/proofs.sh with
 # its own copy of the prover (since 2026-11-21). Here the same proofs are run by this prover, so
-# that a change to it is seen on gosh before gosh takes it. gosh is read, never changed: what the
+# that a change to it is seen on gosh before gosh takes it. gosh is read, never changed (a copy of it is built here): what the
 # prover writes goes to build/gosh here.
 set -e
 cd "$(dirname "$0")/.."
@@ -39,7 +39,25 @@ if [ "$MODE" = lite ]; then
     exit 0
 fi
 
-# 2. gosh's proofs, by this prover: every domain, the lint of all of gosh, and each broken.
-[ -x "$GOSH/tools/proofs.sh" ] || { echo "check: cannot start: no gosh with tools/proofs.sh at $GOSH (set GOSH)"; exit 2; }
-PROVER=$PWD/prover PROOFS_OUT=$PWD/build/gosh "$GOSH/tools/proofs.sh" || { echo "check: FAIL: gosh's proofs, by this prover"; exit 1; }
+# 2. gosh's proofs, by this prover: every domain, the lint of all of gosh, and each broken. Of gosh at
+# the commit tools/gosh.commit names, in a copy of its own (build/gosh-at-COMMIT: a clone sharing the
+# objects of the checkout at $GOSH, and of its core), built once per commit: so gosh may be worked on
+# while this runs, and a result here names the gosh it was had of. A prover change gosh needs moves
+# both pins, this one and gosh's tools/prover.commit.
+[ -d "$GOSH/.git" ] || { echo "check: cannot start: no checkout of gosh at $GOSH (set GOSH)"; exit 2; }
+GOSH_COMMIT=$(cat tools/gosh.commit)
+git -C "$GOSH" cat-file -e "$GOSH_COMMIT^{commit}" 2>/dev/null || git -C "$GOSH" fetch -q origin "$GOSH_COMMIT" \
+    || { echo "check: cannot start: $GOSH has no commit $GOSH_COMMIT (tools/gosh.commit), and could not fetch it"; exit 2; }
+G=$PWD/build/gosh-at-$GOSH_COMMIT
+if [ ! -f "$G/.built" ]; then
+    rm -rf "$G"
+    git clone -q --shared --no-checkout "$GOSH" "$G"
+    git -C "$G" checkout -q --detach "$GOSH_COMMIT"
+    git clone -q --shared --no-checkout "$GOSH/core" "$G/core.part" && mv "$G/core.part/.git" "$G/core/.git" && rmdir "$G/core.part"
+    git -C "$G/core" checkout -q --detach "$(git -C "$G" rev-parse HEAD:core)"
+    (cd "$G" && tools/build.sh) > build/gosh-build.log 2>&1 || { tail -n 20 build/gosh-build.log; echo "check: FAIL: gosh at $GOSH_COMMIT does not build (log: build/gosh-build.log)"; exit 1; }
+    touch "$G/.built"
+fi
+[ -x "$G/tools/proofs.sh" ] || { echo "check: cannot start: gosh at $GOSH_COMMIT has no tools/proofs.sh"; exit 2; }
+(cd "$G" && PROVER=$OLDPWD/prover PROOFS_OUT=$OLDPWD/build/gosh tools/proofs.sh) || { echo "check: FAIL: gosh's proofs (at $GOSH_COMMIT), by this prover"; exit 1; }
 echo "check: PASS"
