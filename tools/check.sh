@@ -55,6 +55,7 @@ if [ ! -f "$G/.built" ]; then
     git -C "$G" checkout -q --detach "$GOSH_COMMIT"
     git clone -q --shared --no-checkout "$GOSH/core" "$G/core.part" && mv "$G/core.part/.git" "$G/core/.git" && rmdir "$G/core.part"
     git -C "$G/core" checkout -q --detach "$(git -C "$G" rev-parse HEAD:core)"
+    [ ! -d "$GOSH/.deps" ] || ln -s "$GOSH/.deps" "$G/.deps"     # what the core builds with, where gosh fetched it (tools/deps.sh): the machine's, not a commit's
     (cd "$G" && tools/build.sh) > build/gosh-build.log 2>&1 || { tail -n 20 build/gosh-build.log; echo "check: FAIL: gosh at $GOSH_COMMIT does not build (log: build/gosh-build.log)"; exit 1; }
     touch "$G/.built"
 fi
