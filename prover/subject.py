@@ -180,10 +180,10 @@ def subject_text(index, path, name, std, builtin, function=False, uses=(), needs
     for bpath, bname in ([] if alone or name in OPTIONS["buffers"] else OPTIONS.get("buffer_files", [])):     # and its buffers' types, as they stand: not read, only compiled
         btext = subject_text(index, bpath, bname, std, builtin)[0]
         out += btext.split("\n")[1 + len(PRELUDE):]
-    for f in dict.fromkeys(([OPTIONS["defined"]] if OPTIONS["defined"] and not function and name not in OPTIONS["buffers"] else []) +
+    for f in dict.fromkeys([path] + ([OPTIONS["defined"]] if OPTIONS["defined"] and not function and name not in OPTIONS["buffers"] else []) +
                            [OPTIONS.get("of", {}).get(u, {}).get("defined") for _, u in uses]):
         if f and not alone:
-            out += standard_headers(f)     # what the definitions there are written with, of the standard library
+            out += standard_headers(f)     # what its own file and the definitions are written with, of the standard library
     out += ["namespace %s {" % sp for sp in spaces]
     out += [text + ("" if function else ";")]
     if OPTIONS["defined"] and not function and not alone and name not in OPTIONS["buffers"]:

@@ -238,7 +238,9 @@ error, and the invariant kept (C++'s basic guarantee, proved). What is thrown is
 alone and is not read, so it says nothing of the state; that its constructor commits no memory error
 is trusted. The comparison catches what the C++ throws and sets it beside the model's.
 
-**An end of the process** (since 2026-11-27): `assert( condition )` where it is not so, and `exit( n )`,
+**An end of the process** (since 2026-11-27): `assert( condition )` where it is not so (in a class read
+where it stands, from its file's own `#include <cassert>`, whose standard headers are carried before
+it: `sample/made/latch.h`, since 2026-11-28), and `exit( n )`,
 `_exit`, `_Exit` and `abort()`, anywhere in a method's body. Its model gives back that the process
 ended, and nothing is owed of the state it leaves, since nothing of the program runs after it; what
 follows it may rest on it, as on a `STRONG_CHECK`. Just before an end, a call of the system's whose

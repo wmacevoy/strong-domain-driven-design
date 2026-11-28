@@ -389,6 +389,9 @@ RED = [
     ("as it is: proved, a view whose length is a bounded number", "bounded_of Inbox", lambda work: None, 0, "PROVED Inbox"),
     ("the length's bound is 65, past the 64 places: the copy may pass the array's end, and the safety proof fails", "bounded_of Inbox",
      replace("sample/made/inbox.h", "typedef bounded<0, 64, uint64_t> Length;", "typedef bounded<0, 65, uint64_t> Length;"), 1, "InboxClaims.lean"),
+    ("as it is: proved, an assert of the standard library's, from the class's own file's <cassert>", "Latch", lambda work: None, 0, "PROVED Latch"),
+    ("the assert lets in a 17th slot of the 16: the write after it, resting on it, may pass the array's end, and the safety proof fails", "Latch",
+     replace("sample/made/latch.h", "assert( at < 16 );", "assert( at < 17 );"), 1, "LatchClaims.lean"),
     ("the generator translates wrongly: the proofs pass, and the comparison with the C++ fails", "Tally",
      model_wrong, 1, "the model and the C++ differ"),
 ]
