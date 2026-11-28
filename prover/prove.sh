@@ -23,6 +23,15 @@ if [ -z "$READ_ONLY" ]; then
     cp "$home/Prooc.lean" "$home/Audit.lean" build/      # lean reads only what is under the directory it runs in
     "$LEAN" -o build/Prooc.olean build/Prooc.lean
 fi
+# "ends NAME: why" and "throws NAME: why", in a class's from/C (or declares/C, for one of model/): that
+# method or constructor may end the process, or throw. What can and is not declared is owed never to.
+# The why is required: a declaration is a decision, and says what it is for.
+declares() {
+    [ -f "$1" ] || return 0
+    bad=$(grep -E '^(ends|throws) ' "$1" | grep -v -E '^(ends|throws) [A-Za-z_][A-Za-z_0-9]*: .*[^ ]' || true)
+    [ -z "$bad" ] || { echo "FAIL: $1: a declaration with no why: $bad (write it as: ends NAME: why)" >&2; exit 1; }
+    sed -n 's/^\(ends\|throws\) \([A-Za-z_][A-Za-z_0-9]*\):.*$/--declares \2:\1/p' "$1"
+}
 before=""      # each domain proved so far in this run, NAME:CXXNAME:KIND: a proof file of a later one may use it
 for c in "$@"; do
     kind=""; cname=""; used=""     # used: the compiled files of each class it uses, which its claims may import
@@ -57,10 +66,12 @@ for c in "$@"; do
         needs="$needs $(sed -n 's|^only \(.*\)$|--only \1|p' "from/$c" | tr ' ' ',' | sed 's/^--only,/--only /')"
         # and "buffer FILE TYPE DATA LEN": a type of that program's, in FILE, that is bytes it owns, made from their number
         needs="$needs $(sed -n 's|^buffer \([^ ]*\) \([^ ]*\) \([^ ]*\) \([^ ]*\)$|--buffer '"$SUBJECT"'/\1:\2:\3:\4|p' "from/$c")"
-        "$PYTHON" "$home/prooc.py" "$source" "--${kind:-class}" "$cname" --as "$c" $uses $needs --invariant-may-be-absent -o gen >/dev/null
+        decl=$(declares "from/$c")
+        "$PYTHON" "$home/prooc.py" "$source" "--${kind:-class}" "$cname" --as "$c" $uses $needs $decl --invariant-may-be-absent -o gen >/dev/null
     else
         source="model/$c.hpp"
-        "$PYTHON" "$home/prooc.py" "$source" -o gen >/dev/null
+        decl=$(declares "declares/$c")
+        "$PYTHON" "$home/prooc.py" "$source" $decl -o gen >/dev/null
     fi
     if [ -n "$READ_ONLY" ]; then echo "READ $c"; continue; fi
     "$LEAN" -o "build/${c}Model.olean" "gen/${c}Model.lean"

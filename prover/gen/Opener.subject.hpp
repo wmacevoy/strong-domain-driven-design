@@ -61,6 +61,10 @@ public:
 
   Note( const Mark& m, const std::string& t ) : mark( m ), text( t ) {}
 };
+#include <cstdint>
+#include <cstring>
+#include <stdexcept>
+#include <string>
 class Opener {
 public:
   Opener() : last(), opened( 0 ) {}

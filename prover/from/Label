@@ -1,2 +1,3 @@
 made/label.h
 only Label data number
+throws new_s: a label is made of 8 bytes, and what it is given may not be

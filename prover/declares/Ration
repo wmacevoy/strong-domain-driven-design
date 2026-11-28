@@ -1,0 +1,2 @@
+throws take: there may not be that much left, and the caller is told
+throws refill: there may be nothing to give back, and the caller is told

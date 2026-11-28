@@ -1,69 +1,44 @@
 import RationOwed
 
-/-! The proofs about Ration. Nothing here is trusted, and nothing here says what is owed: that is
-`Ration.Owed`, generated from the class. Each method that throws does so before it changes
-anything, so the state a throw leaves is the state it was given, which kept the invariant. -/
+/-! The proofs about Ration: a DRAFT by draft.py. Nothing here is trusted, and nothing here says
+what is owed: that is `Ration.Owed`, generated from the class. Each statement was tried by one
+automatic proof; a statement it did not close is `sorry`, marked LEFT, which the audit refuses. -/
+
+set_option maxHeartbeats 400000
 
 namespace Ration
 namespace Claims
 
-theorem new_safe : Ration.new.isSome := by simp [Ration.new]
+theorem new_safe : Ration.new.isSome := by
+  intros; simp_all [Ration.Inv, Ration.raw, Ration.new, Ration.take, Ration.refill, Ration.remaining, Prooc.get, Prooc.set, Prooc.shl, Prooc.shr, Prooc.div, Prooc.mod, Prooc.sadd, Prooc.ssub, Prooc.copyIn, Prooc.copyOwn, Prooc.bytesOf, Prooc.fill, Prooc.Bytes.read, Prooc.Bytes.sub, Prooc.Bytes.ofArray, Prooc.span, Prooc.outside, Prooc.pick, Prooc.Bytes.size_toNat, Prooc.Bytes.size_eq, BitVec.lt_def, BitVec.le_def] <;> (try split) <;> (try split at *) <;> grind
 
-theorem new_inv : ∀ (me : Ration), Ration.new = some me → Inv me := by
-  intro me h
-  simp [Ration.new] at h
-  subst h
-  simp [Inv]
+theorem new_inv : ∀ (me : Ration), Ration.new = some me → Ration.Inv me := by
+  intros; simp_all [Ration.Inv, Ration.raw, Ration.new, Ration.take, Ration.refill, Ration.remaining, Prooc.get, Prooc.set, Prooc.shl, Prooc.shr, Prooc.div, Prooc.mod, Prooc.sadd, Prooc.ssub, Prooc.copyIn, Prooc.copyOwn, Prooc.bytesOf, Prooc.fill, Prooc.Bytes.read, Prooc.Bytes.sub, Prooc.Bytes.ofArray, Prooc.span, Prooc.outside, Prooc.pick, Prooc.Bytes.size_toNat, Prooc.Bytes.size_eq, BitVec.lt_def, BitVec.le_def, Prooc.copied, Prooc.filled, Prooc.copiedOwn] <;> (try split) <;> (try split at *) <;> grind
 
-theorem take_safe : ∀ (me : Ration) (n : BitVec 32), Inv me → (Ration.take me n).isSome := by
-  intro me n _
-  unfold Ration.take
-  by_cases h : n > me.stock <;> simp [h] <;> split <;> simp
+theorem take_safe : ∀ (me : Ration) (n : BitVec 32), Ration.Inv me → (Ration.take me n).isSome := by
+  intros; simp_all [Ration.Inv, Ration.raw, Ration.new, Ration.take, Ration.refill, Ration.remaining, Prooc.get, Prooc.set, Prooc.shl, Prooc.shr, Prooc.div, Prooc.mod, Prooc.sadd, Prooc.ssub, Prooc.copyIn, Prooc.copyOwn, Prooc.bytesOf, Prooc.fill, Prooc.Bytes.read, Prooc.Bytes.sub, Prooc.Bytes.ofArray, Prooc.span, Prooc.outside, Prooc.pick, Prooc.Bytes.size_toNat, Prooc.Bytes.size_eq, BitVec.lt_def, BitVec.le_def] <;> (try split) <;> (try split at *) <;> grind
 
-theorem take_inv : ∀ (me : Ration) (n : BitVec 32) (me' : Ration) (r : Prooc.Outcome (BitVec 32)),
-    Inv me → Ration.take me n = some (me', r) → r ≠ Prooc.Outcome.ended → Inv me' := by
-  intro me n me' r hi h hr
-  unfold Ration.take at h
-  by_cases hn : n > me.stock
-  · simp [hn] at h
-    obtain ⟨rfl, _⟩ := h
-    exact hi
-  · simp [hn] at h
-    split at h
-    · simp at h
-      obtain ⟨rfl, _⟩ := h
-      simp only [Inv] at *
-      bv_omega
-    · simp at h
-      obtain ⟨_, rfl⟩ := h
-      exact absurd rfl hr
+theorem take_inv : ∀ (me : Ration) (n : BitVec 32) (me' : Ration) (r : Prooc.Outcome (BitVec 32)), Ration.Inv me → Ration.take me n = some (me', r) → r ≠ Prooc.Outcome.ended → Ration.Inv me' := by
+  intros; simp_all [Ration.Inv, Ration.raw, Ration.new, Ration.take, Ration.refill, Ration.remaining, Prooc.get, Prooc.set, Prooc.shl, Prooc.shr, Prooc.div, Prooc.mod, Prooc.sadd, Prooc.ssub, Prooc.copyIn, Prooc.copyOwn, Prooc.bytesOf, Prooc.fill, Prooc.Bytes.read, Prooc.Bytes.sub, Prooc.Bytes.ofArray, Prooc.span, Prooc.outside, Prooc.pick, Prooc.Bytes.size_toNat, Prooc.Bytes.size_eq, BitVec.lt_def, BitVec.le_def, Prooc.copied, Prooc.filled, Prooc.copiedOwn] <;> (try split) <;> (try split at *) <;> grind
 
-theorem refill_safe : ∀ (me : Ration), Inv me → (Ration.refill me).isSome := by
-  intro me _
-  unfold Ration.refill
-  by_cases h : me.taken = 0#32 <;> simp [h]
+theorem take_never_ends : ∀ (me : Ration) (n : BitVec 32) (me' : Ration) (r : Prooc.Outcome (BitVec 32)), Ration.Inv me → Ration.take me n = some (me', r) → r ≠ Prooc.Outcome.ended := by
+  intros; simp_all [Ration.Inv, Ration.raw, Ration.new, Ration.take, Ration.refill, Ration.remaining, Prooc.get, Prooc.set, Prooc.shl, Prooc.shr, Prooc.div, Prooc.mod, Prooc.sadd, Prooc.ssub, Prooc.copyIn, Prooc.copyOwn, Prooc.bytesOf, Prooc.fill, Prooc.Bytes.read, Prooc.Bytes.sub, Prooc.Bytes.ofArray, Prooc.span, Prooc.outside, Prooc.pick, Prooc.Bytes.size_toNat, Prooc.Bytes.size_eq, BitVec.lt_def, BitVec.le_def, Prooc.copied, Prooc.filled, Prooc.copiedOwn] <;> (try split) <;> (try split at *) <;> grind
 
-theorem refill_inv : ∀ (me : Ration) (me' : Ration) (r : Prooc.Outcome Unit),
-    Inv me → Ration.refill me = some (me', r) → Inv me' := by
-  intro me me' r hi h
-  unfold Ration.refill at h
-  by_cases ht : me.taken = 0#32
-  · simp [ht] at h
-    obtain ⟨rfl, _⟩ := h
-    exact hi
-  · simp [ht] at h
-    obtain ⟨rfl, _⟩ := h
-    simp [Inv]
+theorem refill_safe : ∀ (me : Ration), Ration.Inv me → (Ration.refill me).isSome := by
+  intros; simp_all [Ration.Inv, Ration.raw, Ration.new, Ration.take, Ration.refill, Ration.remaining, Prooc.get, Prooc.set, Prooc.shl, Prooc.shr, Prooc.div, Prooc.mod, Prooc.sadd, Prooc.ssub, Prooc.copyIn, Prooc.copyOwn, Prooc.bytesOf, Prooc.fill, Prooc.Bytes.read, Prooc.Bytes.sub, Prooc.Bytes.ofArray, Prooc.span, Prooc.outside, Prooc.pick, Prooc.Bytes.size_toNat, Prooc.Bytes.size_eq, BitVec.lt_def, BitVec.le_def] <;> (try split) <;> (try split at *) <;> grind
 
-theorem remaining_safe : ∀ (me : Ration), Inv me → (Ration.remaining me).isSome := by
-  intro me _; simp [Ration.remaining]
+theorem refill_inv : ∀ (me : Ration) (me' : Ration) (r : Prooc.Outcome (Unit)), Ration.Inv me → Ration.refill me = some (me', r) → Ration.Inv me' := by
+  intros; simp_all [Ration.Inv, Ration.raw, Ration.new, Ration.take, Ration.refill, Ration.remaining, Prooc.get, Prooc.set, Prooc.shl, Prooc.shr, Prooc.div, Prooc.mod, Prooc.sadd, Prooc.ssub, Prooc.copyIn, Prooc.copyOwn, Prooc.bytesOf, Prooc.fill, Prooc.Bytes.read, Prooc.Bytes.sub, Prooc.Bytes.ofArray, Prooc.span, Prooc.outside, Prooc.pick, Prooc.Bytes.size_toNat, Prooc.Bytes.size_eq, BitVec.lt_def, BitVec.le_def, Prooc.copied, Prooc.filled, Prooc.copiedOwn] <;> (try split) <;> (try split at *) <;> grind
 
-theorem remaining_same : ∀ (me me' : Ration) (r : BitVec 32), Ration.remaining me = some (me', r) → me' = me := by
-  intro me me' r h; simp [Ration.remaining] at h; exact h.1.symm
+theorem remaining_safe : ∀ (me : Ration), Ration.Inv me → (Ration.remaining me).isSome := by
+  intros; simp_all [Ration.Inv, Ration.raw, Ration.new, Ration.take, Ration.refill, Ration.remaining, Prooc.get, Prooc.set, Prooc.shl, Prooc.shr, Prooc.div, Prooc.mod, Prooc.sadd, Prooc.ssub, Prooc.copyIn, Prooc.copyOwn, Prooc.bytesOf, Prooc.fill, Prooc.Bytes.read, Prooc.Bytes.sub, Prooc.Bytes.ofArray, Prooc.span, Prooc.outside, Prooc.pick, Prooc.Bytes.size_toNat, Prooc.Bytes.size_eq, BitVec.lt_def, BitVec.le_def] <;> (try split) <;> (try split at *) <;> grind
+
+theorem remaining_same : ∀ (me : Ration) (me' : Ration) (r : BitVec 32), Ration.remaining me = some (me', r) → me' = me := by
+  intros; simp_all [Ration.Inv, Ration.raw, Ration.new, Ration.take, Ration.refill, Ration.remaining, Prooc.get, Prooc.set, Prooc.shl, Prooc.shr, Prooc.div, Prooc.mod, Prooc.sadd, Prooc.ssub, Prooc.copyIn, Prooc.copyOwn, Prooc.bytesOf, Prooc.fill, Prooc.Bytes.read, Prooc.Bytes.sub, Prooc.Bytes.ofArray, Prooc.span, Prooc.outside, Prooc.pick, Prooc.Bytes.size_toNat, Prooc.Bytes.size_eq, BitVec.lt_def, BitVec.le_def, Prooc.copied, Prooc.filled, Prooc.copiedOwn] <;> (try split) <;> (try split at *) <;> grind
 
 /-- Everything owed. -/
 theorem owed : Ration.Owed :=
-  { new_safe, new_inv, take_safe, take_inv, refill_safe, refill_inv, remaining_safe, remaining_same }
+  { new_safe, new_inv, take_safe, take_inv, take_never_ends, refill_safe, refill_inv, remaining_safe, remaining_same }
 
 end Claims
 end Ration

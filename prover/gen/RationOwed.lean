@@ -14,6 +14,8 @@ structure Ration.Owed : Prop where
   take_safe : ∀ (me : Ration) (n : BitVec 32), Ration.Inv me → (Ration.take me n).isSome
   /-- `take` leaves the invariant true, whether it gives back or throws, unless the process ends (after which nothing of it runs). -/
   take_inv : ∀ (me : Ration) (n : BitVec 32) (me' : Ration) (r : Prooc.Outcome (BitVec 32)), Ration.Inv me → Ration.take me n = some (me', r) → r ≠ Prooc.Outcome.ended → Ration.Inv me'
+  /-- `take` never ends the process: nothing declares that it may. -/
+  take_never_ends : ∀ (me : Ration) (n : BitVec 32) (me' : Ration) (r : Prooc.Outcome (BitVec 32)), Ration.Inv me → Ration.take me n = some (me', r) → r ≠ Prooc.Outcome.ended
   /-- `refill` commits no memory error, from any state that satisfies the invariant. -/
   refill_safe : ∀ (me : Ration), Ration.Inv me → (Ration.refill me).isSome
   /-- `refill` leaves the invariant true, whether it gives back or throws. -/

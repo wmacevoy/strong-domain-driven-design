@@ -54,6 +54,9 @@ private:
   unsigned char bytes[12];
 };
 
+#include <cstdint>
+#include <cstring>
+#include <stdexcept>
 class Keeper {
 public:
   Keeper() : kept(), count( 0 ) {}

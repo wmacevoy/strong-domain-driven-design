@@ -17,6 +17,16 @@ partial def run (me : Latch) (stdin : IO.FS.Stream) : IO Unit := do
       run me stdin
     | none => IO.println "see MEMORY ERROR"
   | ["1", a0] =>
+    match Latch.mark me (BitVec.ofNat 32 a0.toNat!) with
+    | some (me, r) =>
+      if r matches Prooc.Outcome.ended then
+        IO.println "mark ended"
+        return
+      let said : String := match r with | Prooc.Outcome.gave _ => "-" | _ => "thrown"
+      IO.println s!"mark {said} inv={if Latch.Inv me then 1 else 0}"
+      run me stdin
+    | none => IO.println "mark MEMORY ERROR"
+  | ["2", a0] =>
     match Latch.saw me (BitVec.ofNat 32 a0.toNat!) with
     | some (me, r) =>
       IO.println s!"saw {r.toNat} inv={if Latch.Inv me then 1 else 0}"

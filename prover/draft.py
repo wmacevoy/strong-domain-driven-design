@@ -30,13 +30,15 @@ PRIMITIVES = ["Prooc.get", "Prooc.set", "Prooc.shl", "Prooc.shr", "Prooc.div", "
               "Prooc.Bytes.size_toNat", "Prooc.Bytes.size_eq", "BitVec.lt_def", "BitVec.le_def"]
 # What the bytes a copy leaves are: unfolded only where a statement is of more than memory (a _safe
 # statement is of the bounds alone, and an array of 2048 bytes written out is too much for the kernel).
+# A _never_ statement, that the process does not end or a method throw, is tried as one of memory:
+# what ends a method is most often a length, not a byte.
 CONTENTS = ["Prooc.copied", "Prooc.filled", "Prooc.copiedOwn"]
 TACTIC = "intros; simp_all [%s] <;> (try split) <;> (try split at *) <;> grind"
 
 
 def unfolding(name, unfold):
     """What a statement's automatic proof unfolds: the bytes too, unless it is of memory alone."""
-    return unfold if name.endswith("_safe") else unfold + CONTENTS
+    return unfold if name.endswith("_safe") or "_never_" in name else unfold + CONTENTS
 LEFT = "  sorry  -- LEFT: the automatic proof did not close it (draft.py); a person or an agent proves it"
 
 

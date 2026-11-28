@@ -46,6 +46,16 @@ int main() {
       try {
       unsigned long long n0; in >> n0;
       uint32_t a0 = (uint32_t)n0;
+      prooc_at = "mark";
+      me.mark(a0);
+      std::printf("mark - inv=%d\n", 1);
+      } catch (int) { std::printf("mark pre\n"); }
+      prooc_at = nullptr;
+    }
+    if (which == 2) {
+      try {
+      unsigned long long n0; in >> n0;
+      uint32_t a0 = (uint32_t)n0;
       unsigned long long r = me.saw(a0);
       std::printf("saw %llu inv=%d\n", r, 1);
       } catch (int) { std::printf("saw pre\n"); }

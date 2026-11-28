@@ -250,6 +250,17 @@ not made. The comparison stops where the C++ ends, and both say so (`model/Fuse.
 an end in a constructor, a throw or an end in a class template, a call of a method that may throw
 or end, and `try`.
 
+**What may end the process or throw is declared** (since 2026-11-28; the owner: "declare all
+throws/exits (uncatchable throw)"). A class's `from/C` (or `declares/C`, for one of `model/`) says,
+one line each, `ends NAME: why` or `throws NAME: why`, of a method or a constructor (by its name in
+what is owed: `new`, `new_s`, ...). The why is required: a declaration is a decision, and says what
+it is for. What can end or throw and is not declared is owed never to: `NAME_never_ends`,
+`NAME_never_throws`. So an `assert` that is not declared is no longer a test run when the program
+runs but a statement proved of every call (`sample/made/latch.h`: `see`'s is declared, `mark`'s is
+proved). A declaration of a name the class does not have, or of a method that cannot do what it
+says, is refused, so a declaration never says what is not so. A `_checked` way in, which tests what
+code that is not proved hands it (`STRONG_CHECK`), is declared by its name.
+
 **A constructor that tests and throws** (since 2026-11-27, `sample/made/mark.h`). Besides assigning
 each field, a constructor's body may test what it is given and throw (`if ( c ) throw E( ... );`,
 with no else), `memset` and `memcpy` into its arrays of bytes, from its parameters; and it may take

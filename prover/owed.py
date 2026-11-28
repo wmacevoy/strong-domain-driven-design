@@ -61,7 +61,19 @@ def emit_owed(k, src):
             L += ["  /-- `%s` leaves the invariant true%s. -/" % (m.name, said),
                   "  %s_inv : %s %s, %s%s me%s = some (me', r) → %s%s me'"
                   % (m.name, me, out, hyp, call, args, "r ≠ Prooc.Outcome.ended → " if m.ends else "", inv)]
+        # What may end the process or throw only where it is declared to (the owner, 2026-11-28:
+        # "declare all throws/exits"): an assert that is not, is owed never to fail.
+        for kind, what, said in (("ends", "ended", "ends the process"), ("throws", "thrown", "throws")):
+            if getattr(m, kind) and not declares(k, m.name, kind):
+                L += ["  /-- `%s` never %s: nothing declares that it may. -/" % (m.name, said),
+                      "  %s_never_%s : ∀%s%s (me : %s)%s %s, %s%s%s me%s = some (me', r) → r ≠ Prooc.Outcome.%s"
+                      % (m.name, kind, G, fuel_all, lt, binders(m), out, hyp, call, fuel, args, what)]
     return "\n".join(L) + "\n"
+
+
+def declares(k, name, kind):
+    """Whether it may: declared in its file of options (`ends NAME: why`), or a `_checked` way in."""
+    return name.endswith("_checked") or kind in getattr(k, "declared", {}).get(name, ())
 
 
 def owed_ctor(k, c, inv):
@@ -81,6 +93,10 @@ def owed_ctor(k, c, inv):
                                                     ", whatever it is given" if params else ""),
         "  %s_safe : %s.isSome" % (name, new) if not (params or G) else
         "  %s_safe : ∀%s%s, %s(%s).isSome" % (name, G, cb, "%s.%s_pre%s%s → " % (n, name, ga, ca) if pre else "", new),
+    ] + ([
+        "  /-- %s never throws: nothing declares that it may. -/" % which,
+        "  %s_never_throws : ∀%s%s, %s%s ≠ some Prooc.Outcome.thrown" % (name, G, cb, "%s.%s_pre%s%s → " % (n, name, ga, ca) if pre else "", new)]
+        if throws and c and not declares(k, name, "throws") else []) + [
         "  /-- A new object satisfies the invariant%s%s. -/" % (", whatever it was made from" if params else "",
                                                              " (where the constructor does not throw)" if throws else ""),
         "  %s_inv : ∀%s%s (me : %s), %s = some %s → %s me" % (name, G, cb, lt, new, "(.gave me)" if throws else "me", inv)]
