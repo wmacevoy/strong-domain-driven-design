@@ -21,7 +21,7 @@ gosh's proofs by this prover.
 
 ```sh
 tools/lean.sh && pixi install      # once: Lean 4.36.0 into .tools/, and the Python with libclang into .pixi/
-tools/check.sh                     # the prover's own tests, then gosh's proofs by it (../gosh, built); success prints "check: PASS"
+tools/check.sh                     # the prover's own tests, then gosh's proofs by it (gosh at tools/gosh.commit, in a copy of its own); success prints "check: PASS"
 ```
 
 ## The map: gosh's boundaries

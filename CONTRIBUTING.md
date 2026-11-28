@@ -16,8 +16,11 @@ change that makes a line here untrue updates it in the same change.
   - **A Python with libclang:** `pixi install` makes one in `.pixi/` (`pixi.toml`), which the
     check uses. Or set `PYTHON` to one that has `import clang.cindex`.
   - **A C++ compiler** (`c++`, C++17).
-  - **For the whole check, gosh beside this project** (`../gosh`, or set `GOSH`), built once
-    (`tools/build.sh` there): its proofs are run by this prover, and the lint reads mosh's core.
+  - **For the whole check, a checkout of gosh beside this project** (`../gosh`, or set `GOSH`),
+    with its `core/` submodule. The check proves gosh at the commit `tools/gosh.commit` names, in
+    a copy of its own (`build/gosh-at-COMMIT`), built there once per commit (`tools/build.sh`,
+    a few minutes; its log `build/gosh-build.log`). So gosh may be worked on while it runs. A
+    prover change gosh needs moves both pins: this one, and gosh's `tools/prover.commit`.
 - **The image** (`tools/image/Dockerfile`): Lean (what the prover uses of it, `tools/lean-slim.sh`:
   about two thirds of the release), the Python with libclang (pinned, `libclang==18.1.1`), a C++
   compiler and git, on Ubuntu 24.04. A program's CI runs its proofs in it, so nothing is fetched
@@ -31,8 +34,8 @@ change that makes a line here untrue updates it in the same change.
 
 - **While working:** `tools/check.sh --lite`: the prover's own tests alone (about ten minutes).
 - **The full check:** `tools/check.sh`: the prover's own tests, then gosh's proofs by this prover
-  (`../gosh/tools/proofs.sh`, with `PROVER` set to `prover/` here and what it writes in
-  `build/gosh`): every domain of gosh proved, the lint of all of gosh, each domain and rule broken.
+  (gosh's `tools/proofs.sh` in its copy at `tools/gosh.commit`, with `PROVER` set to `prover/`
+  here and what it writes in `build/gosh`): every domain of gosh proved, the lint of all of gosh, each domain and rule broken.
   No CI yet.
 - **Success prints:** `check: PASS`
 - **Instruments, and how to see each fire:**
