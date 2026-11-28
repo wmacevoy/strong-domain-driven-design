@@ -62,6 +62,8 @@ def main():
                     help="a header of that program the class is written with, included whole before it: compiled, not read")
     ap.add_argument("--needs", action="append", default=[], metavar="FILE:NAME",
                     help="with --class: a name for a type or a number that it is written with, read from its own file")
+    ap.add_argument("--declares", action="append", default=[], metavar="NAME:ends|throws",
+                    help="that method or constructor may end the process, or throw: what is not declared is owed never to")
     ap.add_argument("--invariant-may-be-absent", action="store_true",
                     help="a class with no `bool invariant() const` claims nothing of its state (for a class that cannot be changed)")
     ap.add_argument("-o", "--out", default="prover/gen")
@@ -139,6 +141,7 @@ def main():
             classes = [c for c in classes if c.spelling == wanted]
         for c in classes:
             k = reader.read(c)      # all that is refused is refused here: what follows writes
+            k.declared = declared(k, args.declares) if (not wanted or c.spelling == wanted) else {}
             k.qual = qual or k.name
             if wanted and args.as_name:
                 k.name = args.as_name       # the Lean names and the files; the C++ is written with k.qual
@@ -152,6 +155,26 @@ def main():
         open(os.path.join(args.out, name), "w").write(text)
         print("prooc: %s/%s" % (args.out, name))
     return 0
+
+
+def declared(k, said):
+    """What the class's own file of options declares may end the process or throw, by name: each
+    NAME:ends or NAME:throws a method or a constructor that can, so that a declaration never says
+    what is not so. A way in for code that is not proved (a `_checked` name, which tests with
+    STRONG_CHECK) is declared by its name. What can and is not declared is owed never to."""
+    out = {}
+    for d in said:
+        name, _, kind = d.rpartition(":")
+        if kind not in ("ends", "throws"):
+            raise Unsupported("declared: %s: not NAME:ends or NAME:throws" % d)
+        ms = [m for m in k.public if m.name == name] + [c for c in k.ctors if c.name == name]
+        if not ms:
+            raise Unsupported("declared: %s %s, and %s has no method or constructor of that name" % (kind, name, k.name))
+        if not any(getattr(m, kind, False) for m in ms):
+            raise Unsupported("declared: %s %s, and nothing in it can (no %s): a declaration that says nothing is refused"
+                              % (kind, name, "assert, exit or abort" if kind == "ends" else "throw"))
+        out.setdefault(name, set()).add(kind)
+    return out
 
 
 if __name__ == "__main__":

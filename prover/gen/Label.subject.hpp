@@ -17,6 +17,11 @@ namespace Strong { template <uint64_t N, typename Of = void> class fixed { const
 #define STRONG_CHECK( condition, from ) prooc_pre( condition )
 #endif
 
+#include <endian.h>
+#include <cstdint>
+#include <cstring>
+#include <stdexcept>
+#include <string>
 class Label {
 public:
   /* 4 zeros, then v's 8 bytes, the highest first. */

@@ -17,6 +17,9 @@ namespace Strong { template <uint64_t N, typename Of = void> class fixed { const
 #define STRONG_CHECK( condition, from ) prooc_pre( condition )
 #endif
 
+#include <cstdint>
+#include <cstring>
+#include <stdexcept>
 class Mark {
 public:
   /* 12 bytes: 4 zeros, then the 8 bytes of s. Throws unless s is 8 bytes. */
