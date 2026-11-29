@@ -4,7 +4,7 @@ of Clang and refuses nothing: what it is given was read, and checked, by reader.
 
 import re
 
-from cxx import (Byte, Call, Cmp, Compl, Conv, Div, Elem, Lit, LNot, Logic, Name, NonZero,  # noqa: F401
+from cxx import (Byte, Call, Cmp, Compl, Conv, Count, Div, Elem, Lit, LNot, Logic, Name, NonZero,  # noqa: F401
                  OtherCall, Made, FieldDo, Paren, Bin, SignedBin, Shift, Size, Truth, Value,
                  Block, Break, CallStmt, Compound, Continue, Decl, ForLoop, Ite, Fill, Memcpy, Memset, ObjDecl, OutCall, OutDo, Ret,
                  Seq, Set, Skip, Step, Sub, Bswap, Gives, Throw, End, ViewDecl, WhileLoop, walk)
@@ -64,6 +64,8 @@ class Writer:
             if self.plain:
                 return "me.%s[%d]" % (lean_name(e.field), e.lit)
             return "(← Prooc.get me.%s %s)" % (lean_name(e.field), self.index(e))
+        if isinstance(e, Count):    # none unless the range is within the array
+            return "(← Prooc.count me.%s %s %s %s)" % (lean_name(e.field), self.nat(e.lo), self.nat(e.hi), self.expr(e.value))
         if isinstance(e, OtherCall):
             m = e.method
             return "((← %s.%s%s%s %s%s)).2" % (e.klass.k.name, lean_name(m.name), e.klass.ga, " ‹FUEL›" if m.fuel else "",
@@ -98,6 +100,10 @@ class Writer:
         if isinstance(e, Compl):
             return "(~~~%s)" % self.expr(e.e)
         raise TypeError("not an expression of the tree: %r" % (e,))
+
+    def nat(self, e):
+        """A number as a Nat: a literal as it is written, else its value."""
+        return str(e.value) if isinstance(e, Lit) else "(%s).toNat" % self.expr(e)
 
     def index(self, e):
         """An element's index, as a Nat."""

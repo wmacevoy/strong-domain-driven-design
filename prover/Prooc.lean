@@ -126,6 +126,94 @@ def filled (v : Vector (BitVec 8) m) (k : Nat) (b : BitVec 8) (n : Nat) : Vector
 def fill (v : Vector (BitVec 8) m) (k : Nat) (b : BitVec 8) (n : Nat) : Option (Vector (BitVec 8) m) :=
   if k + n ≤ m then some (filled v k b n) else none
 
+-- `std::count`, and what proofs of a count rest on (each proved here, by the kernel; only the
+-- definitions are trusted to be what the C++ does, which the comparison with the C++ checks)
+
+/-- How many of the elements of an array from k up to n equal x. -/
+def counted (v : Vector (BitVec w) m) (k n : Nat) (x : BitVec w) : Nat :=
+  ((v.toList.drop k).take (n - k)).count x
+
+/-- `std::count( v + k, v + n, x )`: how many of the elements from k up to n equal x; `none`
+unless the range is within the array, and does not begin past its end (k ≤ n ≤ m), as C++ reads
+nothing outside it. -/
+def count (v : Vector (BitVec w) m) (k n : Nat) (x : BitVec w) : Option (BitVec 64) :=
+  if k ≤ n ∧ n ≤ m then some (BitVec.ofNat 64 (counted v k n x)) else none
+
+/-- A count is at most the length of its range. -/
+theorem counted_le (v : Vector (BitVec w) m) (k n : Nat) (x : BitVec w) : counted v k n x ≤ n - k := by
+  unfold counted
+  refine Nat.le_trans (List.count_le_length) ?_
+  simp; omega
+
+/-- A count over a range is the counts over its two parts. -/
+theorem counted_split (v : Vector (BitVec w) m) (x : BitVec w) (h1 : k ≤ j) (h2 : j ≤ n) :
+    counted v k n x = counted v k j x + counted v j n x := by
+  unfold counted
+  have e : n - k = (j - k) + (n - j) := by omega
+  rw [e, List.take_add, List.count_append, List.drop_drop]
+  rw [show k + (j - k) = j by omega]
+
+/-- A count over one element: 1 if it is x. -/
+theorem counted_one (v : Vector (BitVec w) m) (x : BitVec w) (h : i < m) :
+    counted v i (i + 1) x = if v[i] = x then 1 else 0 := by
+  unfold counted
+  simp [List.take_one, List.head?_drop, h, List.count_singleton]
+
+/-- An element set outside a range leaves its count as it was. -/
+theorem counted_set_out (v : Vector (BitVec w) m) (x y : BitVec w) (h : i < m) (hi : i < k ∨ n ≤ i) :
+    counted (v.set i y h) k n x = counted v k n x := by
+  unfold counted
+  rcases hi with hi | hi
+  · simp [Vector.toList_set, List.drop_set_of_lt hi]
+  · simp only [Vector.toList_set, List.drop_set]
+    split
+    · rfl
+    · rw [List.take_set_of_le (by omega)]
+
+/-- An element set inside a range: the count loses what it was, and gains what it is. -/
+theorem counted_set_in (v : Vector (BitVec w) m) (x y : BitVec w) (h : i < m) (hk : k ≤ i) (hn : i < n) :
+    counted (v.set i y h) k n x = counted v k n x - (if v[i] = x then 1 else 0) + (if y = x then 1 else 0) := by
+  rw [counted_split (v.set i y h) x hk (Nat.le_of_lt hn), counted_split (v.set i y h) x (Nat.le_succ i) hn,
+      counted_split v x hk (Nat.le_of_lt hn), counted_split v x (Nat.le_succ i) hn,
+      counted_set_out v x y h (Or.inr (Nat.le_refl i)), counted_set_out v x y h (Or.inl (Nat.lt_succ_self i)),
+      counted_one _ x h, counted_one v x h]
+  simp only [Vector.getElem_set_self]
+  split <;> split <;> omega
+
+/-- An array of b only counts no x but b. -/
+theorem counted_replicate (b x : BitVec w) (hb : b ≠ x) : counted (Vector.replicate m b) k n x = 0 := by
+  unfold counted
+  rw [List.count_eq_zero]
+  intro hx
+  have := List.mem_of_mem_drop (List.mem_of_mem_take hx)
+  simp at this
+  exact hb this.2.symm
+
+/-- An array filled whole with b (a `memset` of all of it) counts no x but b. -/
+theorem counted_filled (v : Vector (BitVec 8) m) (b x : BitVec 8) (hb : b ≠ x) : counted (filled v 0 b m) k n x = 0 := by
+  have : filled v 0 b m = Vector.replicate m b := by
+    ext i hi; simp [filled]
+  rw [this]; exact counted_replicate b x hb
+
+/-- Within the array, a count has a value: the number counted. -/
+theorem count_some (v : Vector (BitVec w) m) (x : BitVec w) (h1 : k ≤ n) (h2 : n ≤ m) :
+    count v k n x = some (BitVec.ofNat 64 (counted v k n x)) := by
+  simp [count, h1, h2]
+
+/-- A count that has a value is the number counted, of a range within the array. -/
+theorem count_toNat (v : Vector (BitVec w) m) (x : BitVec w) (hm : m < 2 ^ 64) (h : count v k n x = some r) :
+    r.toNat = counted v k n x ∧ k ≤ n ∧ n ≤ m := by
+  unfold count at h
+  split at h
+  · rename_i hr
+    simp only [Option.some.injEq] at h
+    subst h
+    have := counted_le v k n x
+    refine ⟨?_, hr⟩
+    simp only [BitVec.toNat_ofNat]
+    apply Nat.mod_eq_of_lt; omega
+  · simp at h
+
 /-- The array with n bytes of another, from j, at k. -/
 def copiedOwn (v : Vector (BitVec 8) m) (k : Nat) (s : Vector (BitVec 8) p) (j n : Nat) : Vector (BitVec 8) m :=
   Vector.ofFn fun i => if k ≤ i.val ∧ i.val < k + n then s.toArray.getD (j + (i.val - k)) 0 else v[i]
