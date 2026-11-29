@@ -17,6 +17,7 @@ namespace Strong { template <uint64_t N, typename Of = void> class fixed { const
 #define STRONG_CHECK( condition, from ) prooc_pre( condition )
 #endif
 
+#include <cstdint>
 class Water
 {
 public:

@@ -41,6 +41,8 @@ template <auto A, auto B, typename T> using bounded = bounded_of<T, T{ A }, T{ B
 namespace Strong {
 typedef bounded<0, 64, uint64_t> Length;
 }
+#include <cstdint>
+#include <cstring>
 namespace Strong {
 class Inbox
 {

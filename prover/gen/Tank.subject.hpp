@@ -71,6 +71,7 @@ typedef bounded<0, FULL, uint32_t> Level;
 namespace Strong {
 typedef bounded_checked<0, FULL, uint32_t> LevelChecked;
 }
+#include <cstdint>
 namespace Strong {
 class Tank
 {

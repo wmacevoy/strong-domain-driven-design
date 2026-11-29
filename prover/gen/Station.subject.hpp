@@ -59,6 +59,7 @@ private:
   uint32_t ml;
 };
 
+#include <cstdint>
 class Station
 {
 public:

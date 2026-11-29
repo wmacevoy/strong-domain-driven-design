@@ -17,6 +17,7 @@ namespace Strong { template <uint64_t N, typename Of = void> class fixed { const
 #define STRONG_CHECK( condition, from ) prooc_pre( condition )
 #endif
 
+#include <cstdint>
 inline uint32_t fits( uint32_t n, uint32_t room )
 {
   if ( n > room ) return room;
