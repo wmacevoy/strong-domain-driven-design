@@ -170,6 +170,19 @@ class Elem(Node):
 
 
 @dataclass
+class Count(Node):
+    """How many of the elements of one of the object's arrays, from `lo` up to `hi`, equal `value`:
+    `std::count( field + lo, field + hi, value )`, a number of `width` (std::count's, which is
+    ptrdiff_t's). `lo` and `hi` are numbers (Lit or an unsigned expression); `value` is of the
+    element's width. None where the range is not within the array, or begins past its end."""
+    field: str
+    lo: Node
+    hi: Node
+    value: Node
+    width: int
+
+
+@dataclass
 class Size(Node):
     """How many bytes a view has: `size()` of a Bytes, or a pointer's length parameter."""
     view: str

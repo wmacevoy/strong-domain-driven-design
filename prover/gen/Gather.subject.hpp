@@ -18,6 +18,7 @@ namespace Strong { template <uint64_t N, typename Of = void> class fixed { const
 #endif
 
 int take_in( unsigned char* out, uint64_t n );
+#include <cstdint>
 namespace Outside {
 class Gather
 {

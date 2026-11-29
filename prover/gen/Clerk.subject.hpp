@@ -18,6 +18,9 @@ namespace Strong { template <uint64_t N, typename Of = void> class fixed { const
 #endif
 
 int ledger_stamp( void* book, unsigned char* out, uint64_t n );
+#include <cstdint>
+#include <cstdlib>
+#include <string>
 namespace Only {
 class Clerk
 {

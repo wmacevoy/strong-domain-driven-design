@@ -35,6 +35,7 @@ public:
 };
 }
 
+#include <cstdint>
 namespace Stats {
 class Board
 {

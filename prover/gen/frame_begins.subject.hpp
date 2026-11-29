@@ -17,6 +17,8 @@ namespace Strong { template <uint64_t N, typename Of = void> class fixed { const
 #define STRONG_CHECK( condition, from ) prooc_pre( condition )
 #endif
 
+#include <cstddef>
+#include <cstdint>
 namespace Wire {
 inline bool frame_begins( const char* data, size_t n )
 {

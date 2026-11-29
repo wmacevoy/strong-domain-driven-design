@@ -30,8 +30,10 @@ case "$("$LEAN" --version)" in
 esac
 "$PYTHON" -c 'import clang.cindex' 2>/dev/null || { echo "check: cannot start: $PYTHON has no libclang (pixi install makes one; or set PYTHON)"; exit 2; }
 
-# 1. The prover's own tests.
+# 1. The prover's own tests: first the judge (what it writes of its own classes is what is committed;
+# not run here until 2026-11-29, when it was found failing on main), then the red cases.
 mkdir -p build
+PATH="$(dirname "$LEAN"):$PATH" sh prover/judge.sh || { echo "check: FAIL: the judge (prover/judge.sh)"; exit 1; }
 PATH="$(dirname "$LEAN"):$PATH" "$PYTHON" prover/test_prooc.py > build/prover-tests.log 2>&1 || { tail -n 20 build/prover-tests.log; echo "check: FAIL: the prover's own tests (log: build/prover-tests.log)"; exit 1; }
 echo "prover: its own tests pass ($(grep -c . build/prover-tests.log) lines: build/prover-tests.log)"
 if [ "$MODE" = lite ]; then

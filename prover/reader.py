@@ -13,14 +13,14 @@ import re
 import cxx
 from clang_edge import where, Unsupported, operator_of
 from cxxtypes import OPTIONS, OWN, READ, USED, BytesT, ClassT, GenT, Int
-from cxx import (Byte, Call, Cmp, Compl, Conv, Div, Elem, Lit, LNot, Logic, Name, NonZero,
+from cxx import (Byte, Call, Cmp, Compl, Conv, Count, Div, Elem, Lit, LNot, Logic, Name, NonZero,
                  OtherCall, Made, FieldDo, Paren, Bin, SignedBin, Shift, Size, Truth, Value,
                  Block, Break, CallStmt, Compound, Continue, Decl, ForLoop, Ite, Fill, Memcpy, Memset, ObjDecl, OutCall, OutDo, Ret,
                  Seq, Set, Skip, Step, Sub, Bswap, Gives, Throw, End, ViewDecl, WhileLoop)
 
 
 UNSIGNED = {TK.UCHAR: 8, TK.USHORT: 16, TK.UINT: 32, TK.ULONG: 64, TK.ULONGLONG: 64, TK.BOOL: 8}
-SIGNED = {TK.INT: 32}
+SIGNED = {TK.INT: 32, TK.LONG: None, TK.LONGLONG: None}     # None: the width is the type's own (std::count's ptrdiff_t)
 
 
 def named_in(c, only):
@@ -49,9 +49,10 @@ def int_of(t, cursor):
     if k in UNSIGNED:
         return Int(UNSIGNED[k], False, k == TK.BOOL)
     if k in SIGNED:
-        return Int(SIGNED[k], True)
+        return Int(SIGNED[k] or t.get_canonical().get_size() * 8, True)
     refuse(cursor, "the type '%s' is not one the model knows exactly (the unsigned "
-                   "integers of 8 to 64 bits; int only where a literal or a promotion makes one)."
+                   "integers of 8 to 64 bits; int only where a literal or a promotion makes one, "
+                   "and the signed number std::count gives)."
            % t.spelling)
 
 
@@ -433,6 +434,8 @@ class BodyReader:
                         same=c.type.get_canonical() == inner[0].type.get_canonical(), place=at)
         if k == CK.CXX_BOOL_LITERAL_EXPR:
             return Truth(first_token(c) == "true", place=at)
+        if k == CK.CALL_EXPR and is_std_count(c):
+            return self.std_count(c)
         if k == CK.CALL_EXPR:
             out = self.outside_call(c)      # a function outside the program: its answer, by its contract
             if out is not None:
@@ -1183,6 +1186,66 @@ class BodyReader:
         if k is not None and count is not None:
             self.assigned.update((field, i) for i in range(k, k + count))
 
+    def std_count(self, c):
+        """std::count( F + LO, F + HI, V ), of one of the class's own arrays of unsigned numbers:
+        how many of its elements from LO up to HI equal V. F alone is F + 0. V is a literal an
+        element can be, or a number of the element's own type. Whether the range is within the
+        array is owed where it is read (it is none, as an element out of it is)."""
+        args = list(c.get_children())[1:]
+        if len(args) != 3:
+            refuse(c, "a std::count that is not of a range and a value")
+        if self.in_ctor:
+            refuse(c, "a std::count in the constructor (the array may not have a value yet)")
+        (f, lo), (g, hi) = self.count_end(args[0]), self.count_end(args[1])
+        if f.name != g.name:
+            refuse(c, "a std::count whose range begins in one array and ends in another")
+        w = f.type
+        if not isinstance(w, Int) or w.signed or getattr(f, "chars", False):
+            refuse(c, "a std::count of an array that is not of unsigned numbers")
+        v = args[2]
+        lit = self.literal(v)
+        if lit is not None:
+            if lit < 0 or lit >= (1 << w.width):
+                refuse(v, "a std::count of a value no element can be")
+            value = Lit(lit, w.width, place=where(v))
+        else:
+            inner = unparen(v)
+            while inner.kind == CK.UNEXPOSED_EXPR and len(list(inner.get_children())) == 1:
+                inner = unparen(list(inner.get_children())[0])
+            t = int_of(inner.type, inner)
+            if t.signed or t.width != w.width:
+                refuse(v, "a std::count of a value that is not a literal, nor of the element's own type")
+            value = self.expr(inner)
+        named(f.name)
+        return Count(f.name, lo, hi, value, int_of(c.type, c).width, place=where(c))
+
+    def count_end(self, c):
+        """One end of std::count's range, `F` or `F + N`: the field and N (a Lit 0 where it is F)."""
+        c = unparen(c)
+        while c.kind == CK.UNEXPOSED_EXPR and len(list(c.get_children())) == 1:
+            c = unparen(list(c.get_children())[0])
+        n = None
+        if c.kind == CK.BINARY_OPERATOR and tokens_after(c, list(c.get_children())[0]) == "+":
+            c, n = list(c.get_children())
+            c = unparen(c)
+            while c.kind == CK.UNEXPOSED_EXPR and len(list(c.get_children())) == 1:
+                c = unparen(list(c.get_children())[0])
+        if c.kind != CK.MEMBER_REF_EXPR:
+            refuse(c, "a std::count of a range that is not of an array of this class (F, or F + N)")
+        f = self.own_field(c)
+        if f.count is None:
+            refuse(c, "a std::count of a range of a field that is not an array")
+        if n is None:
+            return f, Lit(0, 64, place=where(c))
+        lit = self.literal(n)
+        if lit is not None:
+            if lit < 0:
+                refuse(n, "a std::count of a range that begins or ends before its array")
+            return f, Lit(lit, 64, place=where(n))
+        if int_of(n.type, n).signed:
+            refuse(n, "an end of a std::count's range of a signed type (it could be negative): use an unsigned one")
+        return f, self.expr(n)
+
     def offset_of(self, c):
         """The number a place handed to memcpy or memset is moved by (`X + k`): 0 if it is not
         moved, None if k is not a number written out."""
@@ -1257,6 +1320,17 @@ def guard_of(c):
     return parts[0] if is_throw(then) else None
 
 
+def is_std_count(c):
+    """Whether a CALL_EXPR calls the standard library's std::count."""
+    ref = c.referenced
+    if ref is None or ref.spelling != "count" or not ref.location.is_in_system_header:
+        return False
+    p = ref.semantic_parent
+    while p is not None and p.kind == CK.NAMESPACE and p.spelling != "std":
+        p = p.semantic_parent       # (an inline namespace of the library's, such as __1)
+    return p is not None and p.kind == CK.NAMESPACE and p.spelling == "std"
+
+
 def system_call(c, names=None):
     """The name of the system's function a CALL_EXPR calls (one declared in a system header, and in
     `names` if they are given); else None."""
@@ -1290,7 +1364,7 @@ def signed_as_written(c):
             return inner.kind == CK.INTEGER_LITERAL     # a literal, made the type it is used at
         c = inner
     k = c.type.get_canonical().kind
-    return k in SIGNED and SIGNED[k] >= 32
+    return k in SIGNED and (SIGNED[k] or 64) >= 32
 
 
 def is_end(c):
@@ -1355,9 +1429,11 @@ def ready_of(k):
 def can_fail(c, plain, parts=False):
     """Whether a condition could fail to have a value: it reads a view, or an array (but in the
     invariant or a precondition, by a number inside it), or calls, or divides or shifts by what is
-    known only when it runs. With `parts` (the invariant), a call of a part's const method is let
-    through: the invariant is then that the condition has a value, and is true."""
-    return any((isinstance(x, (Byte, Call, OtherCall)) and not (parts and isinstance(x, OtherCall) and x.field))
+    known only when it runs. With `parts` (the invariant), a call of a part's const method, and a
+    std::count, are let through: the invariant is then that the condition has a value, and is true
+    (in C++'s order, so a count after `&&` is had only where what is before it holds)."""
+    return any((isinstance(x, (Byte, Call, OtherCall, Count)) and not (parts and isinstance(x, OtherCall) and x.field)
+                and not (parts and isinstance(x, Count)))
                or (isinstance(x, Elem) and not plain)
                or (isinstance(x, Div) and not x.known) or (isinstance(x, Shift) and x.amount is None)
                for x in cxx.walk(c))

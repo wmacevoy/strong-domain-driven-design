@@ -33,7 +33,22 @@ PRIMITIVES = ["Prooc.get", "Prooc.set", "Prooc.shl", "Prooc.shr", "Prooc.div", "
 # A _never_ statement, that the process does not end or a method throw, is tried as one of memory:
 # what ends a method is most often a length, not a byte.
 CONTENTS = ["Prooc.copied", "Prooc.filled", "Prooc.copiedOwn"]
+# Of a class that counts (std::count): its counts are numbers of what they are compared with
+# (Prooc.counted_mod, with BitVec.toNat_eq), and what is known of a count is for grind to use.
+COUNTING = ["BitVec.toNat_eq", "Prooc.counted_mod", "Prooc.count_some",
+            "Prooc.counted_replicate", "Prooc.counted_filled", "Prooc.counted_set_in", "Prooc.counted_set_out"]
+COUNTED = ["Prooc.counted_le", "Prooc.counted_le_size", "→ Prooc.counted_le_of_zero", "Prooc.counted_replicate",
+           "Prooc.counted_set_in", "Prooc.counted_set_out"]
 TACTIC = "intros; simp_all [%s] <;> (try split) <;> (try split at *) <;> grind"
+
+
+def tactic(unfold, intros=True):
+    """The automatic proof, unfolding what is given; and, of a class that counts, given what is
+    known of counts."""
+    t = TACTIC % ", ".join(unfold)
+    if COUNTING[1] in unfold:
+        t += " [%s]" % ", ".join(COUNTED)
+    return t if intros else t.replace("intros; ", "")
 
 
 def unfolding(name, unfold):
@@ -143,8 +158,8 @@ def loop_lemma(c, L, unfold):
         "    | some r => cases r <;> rfl",
         "  · intro s hp",
         facts + "    by_cases h : %s < %s" % (L["at"][L["var"]], L["bound"]),
-        "    · left; " + TACTIC.replace("intros; ", "") % ", ".join(unfold + CONTENTS),
-        "    · right; " + TACTIC.replace("intros; ", "") % ", ".join(unfold + CONTENTS), ""])
+        "    · left; " + tactic(unfold + CONTENTS, intros=False),
+        "    · right; " + tactic(unfold + CONTENTS, intros=False), ""])
 
 
 def write(c, owed, unfold, left, path):
@@ -173,18 +188,41 @@ def write(c, owed, unfold, left, path):
                   "  obtain ⟨s, hs, hq⟩ := %s (%s)%s (%s) %s hi (by omega)"
                   % (lemma, enough, "".join(" " + n for n, _ in lp["fixed"]), enough, lp["start"]),
                   "  simp only at hs",
-                  "  " + TACTIC.replace("intros; ", "") % ", ".join(unfolding(name, unfold))]
+                  "  " + tactic(unfolding(name, unfold), intros=False)]
         else:
-            L.append("  " + TACTIC % ", ".join(unfolding(name, unfold)))
+            L.append("  " + tactic(unfolding(name, unfold)))
         L.append("")
     L += ["/-- Everything owed. -/", "theorem owed : %s.Owed :=" % c,
           "  { %s }" % ", ".join(n for n, _ in owed), "", "end Claims", "end %s" % c, ""]
     open(path, "w").write("\n".join(L))
 
 
-def failing(lean, path, owed):
+SECONDS = int(os.environ.get("DRAFT_SECONDS", "30"))
+
+
+def alone(lean, c, owed, unfold, path, workers=4):
+    """The statements the automatic proof does not close, each tried in its own run of Lean, with
+    every other statement left as sorry, and given SECONDS of wall clock: one statement whose search
+    does not end (maxHeartbeats does not bound all of it) is then LEFT, and does not stall the rest."""
+    from concurrent.futures import ThreadPoolExecutor
+    names = [n for n, _ in owed]
+    def one(name):
+        p = "%s.%s.try.lean" % (path[:-len(".lean")], name)
+        write(c, owed, unfold, set(names) - {name}, p)
+        try:
+            bad, r = failing(lean, p, owed, timeout=SECONDS)
+            return name if name in bad or r.returncode not in (0, 1) else None
+        except subprocess.TimeoutExpired:
+            return name
+        finally:
+            os.remove(p)
+    with ThreadPoolExecutor(workers) as pool:
+        return {n for n in pool.map(one, names) if n}
+
+
+def failing(lean, path, owed, timeout=None):
     """The statements whose proof Lean does not accept in the file at path."""
-    r = subprocess.run([lean, path], capture_output=True, text=True, env=dict(os.environ, LEAN_PATH="build"))
+    r = subprocess.run([lean, path], capture_output=True, text=True, env=dict(os.environ, LEAN_PATH="build"), timeout=timeout)
     lines = open(path).read().split("\n")
     starts = [(i + 1, n) for i, x in enumerate(lines) for n, _ in owed if x.startswith("theorem %s :" % n)]
     bad = set()
@@ -212,7 +250,8 @@ Not allowed in the proof: {forbidden}.
 What the names mean: the model of {klass} is {model} (each method of the C++ as a function, `none`
 where the C++ would commit a memory error); its primitives are {prooc}. Read them; edit neither.
 Useful: unfold, by_cases, simp, split, omega, bv_omega, grind; BitVec.lt_def, BitVec.le_def,
-BitVec.toNat_sub_of_le, BitVec.toNat_setWidth, Prooc.Bytes.size_toNat.
+BitVec.toNat_sub_of_le, BitVec.toNat_setWidth, Prooc.Bytes.size_toNat; and of a count (Prooc.counted),
+Prooc.counted_split, counted_set_in, counted_set_out, counted_le, counted_mod.
 
 Give up after {tries} runs of the check. Report the proof you wrote and the check's last line, or
 the last error.
@@ -292,8 +331,9 @@ def main():
         sys.exit("draft: build/%sOwed.olean is not there: prove.sh compiles what is owed first" % c)
     owed = statements(c)
     unfold = list(dict.fromkeys(definitions(c) + PRIMITIVES))
-    write(c, owed, unfold, set(), path)
-    left, _ = failing(lean, path, owed)
+    if any("Prooc.count" in open("gen/%sModel.lean" % d.split(".")[0]).read() for d in unfold if not d.startswith(("Prooc.", "BitVec."))):
+        unfold += COUNTING
+    left = alone(lean, c, owed, unfold, path)
     write(c, owed, unfold, left, path)
     still, r = failing(lean, path, owed)
     if still or r.returncode not in (0, 1):
