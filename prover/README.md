@@ -295,6 +295,14 @@ of its class's arrays of bytes, gives where they begin (`data()`): it is owed no
 reads and writes nothing, and a `memcpy` from it (`memcpy( kept, head.data(), 12 )`) reads that
 array of that value, owed within it as a copy from the class's own array is.
 
+**A view handed to another of the class's methods** (since 2026-11-29, `sample/view/digits.h`).
+A method may call one of its own class's that takes a view, handing it a view as a pointer and its
+length: one of its own as it is (`one( text, n )`, the name and its own length: the model hands on
+the view itself), or n bytes of one from j (`one( text + 1, n - 1 )`: `Prooc.Bytes.sub`, owed
+within, as to a constructor). A call that changes the object is a statement of its own, as ever:
+what it answers is left in a field. Red cases: a part as long as the whole, or a view one longer
+than it is, past its end, and the caller's proof fails.
+
 **A value given back that is not read** (since 2026-11-28, `sample/made/opener.h`). A method may
 give back a value of a class the prover does not read (`const Note open( ... )`), made in the method
 as a local, `const Note ret( ... );`, and returned. It may be made of values of proved classes, of
