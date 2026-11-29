@@ -277,10 +277,23 @@ class BodyReader:
         if m.throws or m.ends:
             refuse(c, "a call of '%s', which may throw or end the process: what its caller does then is not read yet" % m.name)
         args = parts[1:]
-        if len(args) != len(m.params):
+        # A view is handed on as a pointer and its length, two arguments for one parameter, as to a
+        # constructor (sub_view): n bytes of one of this method's views, from j, owed within it.
+        if len(args) != sum(2 if isinstance(t, BytesT) and t.length else 1 for _, t in m.params):
             refuse(c, "a call with a default argument")
         given = []
-        for a, (_, t) in zip(args, m.params):
+        for _, t in m.params:
+            a = args.pop(0)
+            if isinstance(t, BytesT):
+                n = args.pop(0)
+                pa, ln = read_of(a), read_of(n)
+                # the view itself (of bytes read as they are, or of chars), with its own length: handed on as it is
+                whole = pa.spelling if pa.kind == CK.DECL_REF_EXPR and (pa.spelling in self.views or pa.spelling in self.raw) else None
+                if whole is not None and t.length and ln.kind == CK.DECL_REF_EXPR and self.m.lengths.get(ln.spelling) == whole:
+                    given.append(Name(named(whole), "param", place=where(a)))
+                else:
+                    given.append(self.sub_view(a, n, t))
+                continue
             if isinstance(t, ClassT):
                 o = unparen(a)
                 while o.kind == CK.CALL_EXPR and len(list(o.get_children())) == 1:     # the copy C++ makes of it
@@ -289,7 +302,7 @@ class BodyReader:
                     refuse(a, "an argument of a class's type that is not the name of a value of that class")
                 given.append(Name(named(o.spelling), "object", place=where(o)))
                 continue
-            if isinstance(t, BytesT) or int_of(a.type, a).width != t.width:
+            if int_of(a.type, a).width != t.width:
                 refuse(a, "an argument that is not the parameter's own type")
             given.append(self.expr(a))
         if m.fuel:
@@ -1501,6 +1514,15 @@ def buffer_of(t):
     """(data, len) if a type is one the program says is a buffer of bytes it owns; else None."""
     name = t.get_canonical().spelling.split("::")[-1]
     return OPTIONS["buffers"].get(name)
+
+
+def read_of(c):
+    """The expression a value is read from: past parentheses and the implicit reads and conversions
+    clang wraps a name in (UNEXPOSED_EXPR of one child)."""
+    c = unparen(c)
+    while c.kind == CK.UNEXPOSED_EXPR and len(list(c.get_children())) == 1:
+        c = unparen(list(c.get_children())[0])
+    return c
 
 
 def buffer_lengths(k, ctor):

@@ -4,7 +4,7 @@
 # at the commit tools/gosh.commit names, from the checkout beside this project. Success prints "check: PASS". It refuses to start without what it
 # needs (SE1/T2).
 #
-#     tools/check.sh          everything: what a merge is held to
+#     tools/check.sh          everything: what a merge is held to (run it by tools/check-at.sh, at a commit)
 #     tools/check.sh --lite   while working: the prover's own tests alone
 #
 # gosh's proofs stand in gosh, beside its classes, and gosh runs them by its tools/proofs.sh with
@@ -58,9 +58,11 @@ if [ ! -f "$G/.built" ]; then
     git clone -q --shared --no-checkout "$GOSH/core" "$G/core.part" && mv "$G/core.part/.git" "$G/core/.git" && rmdir "$G/core.part"
     git -C "$G/core" checkout -q --detach "$(git -C "$G" rev-parse HEAD:core)"
     [ ! -d "$GOSH/.deps" ] || ln -s "$GOSH/.deps" "$G/.deps"     # what the core builds with, where gosh fetched it (tools/deps.sh): the machine's, not a commit's
-    (cd "$G" && tools/build.sh) > build/gosh-build.log 2>&1 || { tail -n 20 build/gosh-build.log; echo "check: FAIL: gosh at $GOSH_COMMIT does not build (log: build/gosh-build.log)"; exit 1; }
+    # (GOSH unset: gosh's own scripts take it for the gosh they work on, which would be the checkout,
+    # not this copy of it)
+    (cd "$G" && env -u GOSH tools/build.sh) > build/gosh-build.log 2>&1 || { tail -n 20 build/gosh-build.log; echo "check: FAIL: gosh at $GOSH_COMMIT does not build (log: build/gosh-build.log)"; exit 1; }
     touch "$G/.built"
 fi
 [ -x "$G/tools/proofs.sh" ] || { echo "check: cannot start: gosh at $GOSH_COMMIT has no tools/proofs.sh"; exit 2; }
-(cd "$G" && PROVER=$OLDPWD/prover PROOFS_OUT=$OLDPWD/build/gosh tools/proofs.sh) || { echo "check: FAIL: gosh's proofs (at $GOSH_COMMIT), by this prover"; exit 1; }
+(cd "$G" && env -u GOSH PROVER=$OLDPWD/prover PROOFS_OUT=$OLDPWD/build/gosh tools/proofs.sh) || { echo "check: FAIL: gosh's proofs (at $GOSH_COMMIT), by this prover"; exit 1; }
 echo "check: PASS"

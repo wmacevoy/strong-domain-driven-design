@@ -74,6 +74,31 @@ for c in "$@"; do
         "$PYTHON" "$home/prooc.py" "$source" $decl -o gen >/dev/null
     fi
     if [ -n "$READ_ONLY" ]; then echo "READ $c"; continue; fi
+    # The cache (the owner, 2026-11-29: "development that checks n domains for the n+1 domain is
+    # O(n^2) and it shows"): a class whose every input is as it was when it was last proved here is
+    # not proved again. Its key is what the proof rests on: the Lean that checks it, the prover's own
+    # files, what was generated of the class from its text just now (its model, what it owes, the
+    # comparison, the text read), its claims, proof file, script and from/declares lines, and the
+    # key of each class it uses (or, with a proof file, of every class before it). Anything else
+    # changed is another key, and the class is proved as ever. Lean's kernel judged it, that time.
+    # PROOF_CACHE=off proves every class again (a release does).
+    deps=$( [ -f "from/$c" ] && sed -n 's/^uses //p' "from/$c" || true)
+    [ ! -f "proofs/$c.proof.cpp" ] || deps="$deps $(for b in $before; do echo "${b%%:*}"; done)"
+    key=$( { "$LEAN" --version
+             (cd "$home" && cat prove.sh prooc.py cxx.py reader.py model.py cxxtypes.py owed.py compare.py subject.py clang_edge.py proofs.py proofs_reader.py Prooc.lean Audit.lean model/Bytes.hpp model/forall.h)
+             for f in "gen/${c}Model.lean" "gen/${c}Owed.lean" "gen/${c}Diff.lean" "gen/${c}_diff.cpp" "gen/$c.script" "gen/$c.subject.hpp" "gen/$c.read.hpp" \
+                      "claims/${c}Claims.lean" "claims/${c}ProofClaims.lean" "proofs/$c.proof.cpp" "scripts/$c.py" "from/$c" "declares/$c"; do
+                 [ ! -f "$f" ] || { echo "== $f"; cat "$f"; }
+             done
+             for u in $deps; do echo "== uses $u"; cat "build/$u.key" 2>/dev/null || echo "(no key)"; done
+           } | sha256sum | cut -d' ' -f1 )
+    if [ "${PROOF_CACHE:-on}" != off ] && [ -f "build/$c.key" ] && [ "$(cat "build/$c.key")" = "$key" ] \
+       && [ -f "build/${c}Claims.olean" ] && [ -f "build/$c.bundle" ]; then
+        echo "PROVED $c: as when it was last proved here, every input the same (the cache: build/$c.key)"
+        before="$before $c:${cname:-$c}:${kind:-class}"
+        continue
+    fi
+    rm -f "build/$c.key"   # (until proved again: a failure now leaves no key that could match)
     "$LEAN" -o "build/${c}Model.olean" "gen/${c}Model.lean"
     "$LEAN" -o "build/${c}Owed.olean" "gen/${c}Owed.lean"
     # What is owed is now fixed. The claims are compiled after it, and may not change it: Lean runs
@@ -146,5 +171,6 @@ for c in "$@"; do
         } >> "build/$c.bundle"
         echo "PROVED $c, as proofs/$c.proof.cpp says it: $(grep -c 'PROVE(' "proofs/$c.proof.cpp") PROVEs in $(grep -c '^PROOF(' "proofs/$c.proof.cpp") proofs, every round of every loop"
     fi
+    echo "$key" > "build/$c.key"
     before="$before $c:${cname:-$c}:${kind:-class}"
 done

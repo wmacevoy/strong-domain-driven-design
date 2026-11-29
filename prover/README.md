@@ -295,6 +295,23 @@ of its class's arrays of bytes, gives where they begin (`data()`): it is owed no
 reads and writes nothing, and a `memcpy` from it (`memcpy( kept, head.data(), 12 )`) reads that
 array of that value, owed within it as a copy from the class's own array is.
 
+**A class proved once is not proved again** (since 2026-11-29: "development that checks n domains
+for the n+1 domain is O(n^2) and it shows"). `prove.sh` keeps, beside what it builds, each class's
+key: a hash of everything its proof rests on (the Lean that checks it, the prover's own files, what
+was generated of the class from its text that run, its claims, proof file, script and `from/`
+lines, and the keys of the classes it uses). A class whose key is as when it was last proved is
+said PROVED, as when last proved, and Lean is not run for it; any input changed is a new key, and
+it is proved as ever. Its text is still read each time (that is what the key is of). A failed proof
+leaves no key. `PROOF_CACHE=off` proves every class again.
+
+**A view handed to another of the class's methods** (since 2026-11-29, `sample/view/digits.h`).
+A method may call one of its own class's that takes a view, handing it a view as a pointer and its
+length: one of its own as it is (`one( text, n )`, the name and its own length: the model hands on
+the view itself), or n bytes of one from j (`one( text + 1, n - 1 )`: `Prooc.Bytes.sub`, owed
+within, as to a constructor). A call that changes the object is a statement of its own, as ever:
+what it answers is left in a field. Red cases: a part as long as the whole, or a view one longer
+than it is, past its end, and the caller's proof fails.
+
 **A value given back that is not read** (since 2026-11-28, `sample/made/opener.h`). A method may
 give back a value of a class the prover does not read (`const Note open( ... )`), made in the method
 as a local, `const Note ret( ... );`, and returned. It may be made of values of proved classes, of
