@@ -145,6 +145,18 @@ theorem counted_le (v : Vector (BitVec w) m) (k n : Nat) (x : BitVec w) : counte
   refine Nat.le_trans (List.count_le_length) ?_
   simp; omega
 
+/-- A count is at most the length of the array. -/
+theorem counted_le_size (v : Vector (BitVec w) m) (k n : Nat) (x : BitVec w) : counted v k n x ≤ m := by
+  unfold counted
+  refine Nat.le_trans (List.count_le_length) ?_
+  simp; omega
+
+/-- A count is a number of any width the array's length fits: its value there is the count
+(as `(BitVec.ofNat u c).toNat` is written once simp has had it, `c % 2 ^ u`). -/
+theorem counted_mod (v : Vector (BitVec w) m) (k n : Nat) (x : BitVec w) (h : m < b) :
+    counted v k n x % b = counted v k n x :=
+  Nat.mod_eq_of_lt (Nat.lt_of_le_of_lt (counted_le_size v k n x) h)
+
 /-- A count over a range is the counts over its two parts. -/
 theorem counted_split (v : Vector (BitVec w) m) (x : BitVec w) (h1 : k ≤ j) (h2 : j ≤ n) :
     counted v k n x = counted v k j x + counted v j n x := by
@@ -152,6 +164,14 @@ theorem counted_split (v : Vector (BitVec w) m) (x : BitVec w) (h1 : k ≤ j) (h
   have e : n - k = (j - k) + (n - j) := by omega
   rw [e, List.take_add, List.count_append, List.drop_drop]
   rw [show k + (j - k) = j by omega]
+
+/-- Where nothing is counted from j to n, the count from 0 to n is at most j. (From 0, so that
+every name in it is in its hypothesis, as grind needs to use it.) -/
+theorem counted_le_of_zero (v : Vector (BitVec w) m) (x : BitVec w) (h0 : counted v j n x = 0) (h2 : j ≤ n) :
+    counted v 0 n x ≤ j := by
+  rw [counted_split v x (Nat.zero_le j) h2, h0]
+  have := counted_le v 0 j x
+  omega
 
 /-- A count over one element: 1 if it is x. -/
 theorem counted_one (v : Vector (BitVec w) m) (x : BitVec w) (h : i < m) :

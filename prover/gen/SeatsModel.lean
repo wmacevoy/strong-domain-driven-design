@@ -16,7 +16,7 @@ structure Seats where
 namespace Seats
 
 /-- THE INVARIANT, as the class says it: `invariant()` in Seats, lines 13 to 55 of seats.h. -/
-def Inv (me : Seats) : Prop := ((do if (← (do if (← (pure (decide (me.used ≤ 16#32)))) then (do pure (decide (((me.taken).setWidth 64) = (← Prooc.count me.sat 0 16 1#8)))) else pure false)) then (do pure (decide ((← Prooc.count me.sat (me.used).toNat 16 1#8) = 0#64))) else pure false)) = some true
+def Inv (me : Seats) : Prop := (((me.used ≤ 16#32) ∧ (((me.taken).setWidth 64) = (BitVec.ofNat 64 (Prooc.counted me.sat 0 16 1#8)))) ∧ ((me.used).toNat ≤ 16 ∧ ((BitVec.ofNat 64 (Prooc.counted me.sat (me.used).toNat 16 1#8)) = 0#64)))
 
 instance (me : Seats) : Decidable (Inv me) := by unfold Inv; infer_instance
 

@@ -6,7 +6,7 @@ import re
 
 from cxx import (Byte, Call, Cmp, Compl, Conv, Count, Div, Elem, Lit, LNot, Logic, Name, NonZero,  # noqa: F401
                  OtherCall, Made, FieldDo, Paren, Bin, SignedBin, Shift, Size, Truth, Value,
-                 Block, Break, CallStmt, Compound, Continue, Decl, ForLoop, Ite, Fill, Memcpy, Memset, ObjDecl, OutCall, OutDo, Ret,
+                 Block, Break, CallStmt, Compound, Continue, Decl, ForLoop, Ite, Fill, Memcpy, Memset, ObjDecl, OutCall, OutDo, Ret, walk,
                  Seq, Set, Skip, Step, Sub, Bswap, Gives, Throw, End, ViewDecl, WhileLoop, walk)
 from cxxtypes import OPTIONS, ClassT, GenT, binders, convert, lean_name, result_type
 
@@ -19,6 +19,7 @@ class Writer:
         self.k = klass
         self.in_ctor = in_ctor
         self.plain = plain          # the invariant: a condition on the fields, which cannot fail
+        self.guards = None          # in the invariant, writing a comparison that counts: its counts' ranges
         self.m = method
         self.scope = [(n, t.lean()) for n, t in method.params] if method else []   # locals a loop carries
         self.loops = []             # the loops we are inside: (tuple text, increment or None)
@@ -64,6 +65,14 @@ class Writer:
             if self.plain:
                 return "me.%s[%d]" % (lean_name(e.field), e.lit)
             return "(← Prooc.get me.%s %s)" % (lean_name(e.field), self.index(e))
+        if isinstance(e, Count) and self.guards is not None:     # plain: its range, a condition beside it
+            n = next(f.count for f in self.k.fields if f.name == e.field)
+            lo, hi = self.nat(e.lo), self.nat(e.hi)
+            if not (isinstance(e.lo, Lit) and isinstance(e.hi, Lit) and e.lo.value <= e.hi.value):
+                self.guards.append("%s ≤ %s" % (lo, hi))
+            if not (isinstance(e.hi, Lit) and e.hi.value <= n):
+                self.guards.append("%s ≤ %d" % (hi, n))
+            return "(BitVec.ofNat %d (Prooc.counted me.%s %s %s %s))" % (e.width, lean_name(e.field), lo, hi, self.expr(e.value))
         if isinstance(e, Count):    # none unless the range is within the array
             return "(← Prooc.count me.%s %s %s %s)" % (lean_name(e.field), self.nat(e.lo), self.nat(e.hi), self.expr(e.value))
         if isinstance(e, OtherCall):
@@ -141,6 +150,29 @@ class Writer:
                 return self.leaf("(%s = true)" % (f % ((x, y) if c.op in ("<", "<=") else (y, x))))
             return self.leaf("(%s %s %s)" % (x, {"<": "<", "<=": "≤", ">": ">", ">=": "≥"}[c.op], y))
         raise TypeError("not a condition of the tree: %r" % (c,))
+
+    def inv_cond(self, c):
+        """The invariant's condition, as cond writes it, but a comparison that counts, in a chain of
+        && and || from the top, is pure: the count is a number, and that its range is within the
+        array is one more condition beside it. That says what the Option form says, there (out of
+        range, the comparison is false either way, and no ! is above it to make that true), and a
+        proof need not take it apart."""
+        if isinstance(c, Logic):
+            (x, px), (y, py) = self.inv_cond(c.a), self.inv_cond(c.b)
+            if px and py:
+                return "(%s %s %s)" % (x, "∧" if c.op == "&&" else "∨", y), True
+            x = "(pure (decide %s))" % x if px else x
+            y = "(pure (decide %s))" % y if py else y
+            if c.op == "&&":
+                return "(do if (← %s) then %s else pure false)" % (x, y), False
+            return "(do if (← %s) then pure true else %s)" % (x, y), False
+        if isinstance(c, Cmp) and any(isinstance(x, Count) for x in walk(c)):
+            self.guards = []
+            text, pure = self.cond(c)
+            guards, self.guards = self.guards, None
+            if pure:
+                return "(%s)" % " ∧ ".join(guards + [text]) if guards else text, True
+        return self.cond(c)
 
     def leaf(self, prop):
         if "←" in prop:
@@ -521,7 +553,7 @@ def emit_model(k, src):
          "structure %s%s where" % (k.name, " (%s : Type)" % k.generic[0] if k.generic else "")]
     for f in k.fields:
         L.append("  %s : %s" % (lean_name(f.name), field_type(f)))
-    inv, pure = Writer(k, plain=True).cond(k.inv) if k.inv is not None else ("True", True)
+    inv, pure = Writer(k, plain=True).inv_cond(k.inv) if k.inv is not None else ("True", True)
     if not pure:        # it calls a part's const method: that it has a value, and the value is true
         inv = "(%s) = some true" % inv
     parts = [f for f in k.fields if isinstance(f.type, ClassT)]
