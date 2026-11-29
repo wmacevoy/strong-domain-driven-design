@@ -35,7 +35,7 @@ private:
       return;
     }
     const uint64_t c = b[at];
-    if ( c < 48 || c > 58 ) {
+    if ( c < 48 || c > 57 ) {
       return;
     }
     last = c - 48;

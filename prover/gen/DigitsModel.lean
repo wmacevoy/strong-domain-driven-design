@@ -39,7 +39,7 @@ def one (me : Digits) (text : Prooc.Bytes) : Option (Digits × Unit) := do
   if (me.«at» ≥ (Prooc.Bytes.size text)) then
     return (me, ())
   let mut c : BitVec 64 := (((← Prooc.Bytes.read text (me.«at»).toNat)).setWidth 64)
-  if ((c < 48#64) ∨ (c > 58#64)) then
+  if ((c < 48#64) ∨ (c > 57#64)) then
     return (me, ())
   me := { me with last := (c - 48#64) }
   me := { me with «at» := (me.«at» + 1#64) }
