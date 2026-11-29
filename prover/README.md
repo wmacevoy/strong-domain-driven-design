@@ -105,6 +105,12 @@ counting loops among them), 98 were proved by the draft, loops and all, and the 
 lighter-model agents at once, each given one statement's folder (1 to 6 runs of its check each):
 every sample proved with nothing written by hand.
 
+Each statement is tried in its own run of Lean, given `DRAFT_SECONDS` (30) of wall clock: a search
+that does not end (maxHeartbeats does not bound all of grind's) leaves that statement LEFT, and
+stalls nothing else (2026-11-29: `Seats`, whose invariant counts, stalled the draft past 35
+minutes when its statements were tried in one run, before its counts were written as numbers;
+now its draft takes 8 seconds, and leaves one statement).
+
 ## The invariant reviewed
 
 A proof shows that the invariant holds, not that it says enough. "a fully automatic proof means
@@ -315,6 +321,16 @@ where either is passed). Not within one array, whose two places may overlap. And
 k], BYTE, n )` of part of an array of bytes, owed within it (`Prooc.fill`). An array of `char` is
 bytes that are only copied: an element of one read or written as a number is refused
 (`model/Stamp.hpp`).
+
+**Counted** (since 2026-11-29): `std::count( FIELD [+ lo], FIELD + hi, VALUE )`, of one of the
+class's arrays of unsigned numbers (not bytes only copied), from lo up to hi, which are literals
+or unsigned; VALUE a literal the element's type holds, or of that type. It is `Prooc.count`,
+`none` unless the range is within the array, and kernel-proved facts of it (`counted_split`,
+`counted_set_in`, `counted_set_out`, ...) are in `Prooc.lean`. In the invariant, a comparison that
+counts, reached through `&&` and `||` alone, is written as a number, with the range's condition
+beside it, which says the same there and is easier to prove (`sample/made/seats.h`: the
+invariant counts the seats taken, and `full`'s assert is proved never to fail from it). Refused:
+in a constructor, across two arrays, and a range whose end is negative or signed.
 
 **A buffer of the program's own type** (since 2026-11-27): `from/C` says `buffer FILE TYPE DATA
 LEN` of a type of the program's that is bytes it owns, made of their number, `DATA()` where they
