@@ -22,7 +22,7 @@ import re
 import clang.cindex as ci
 from clang.cindex import CursorKind as K, TypeKind as TK
 
-from .names import callee, function_of, inner, line_at, taken_by_name
+from .names import callee, function_of, inner, line_at, taken_by_name, real
 
 
 def retain_file(cursor):
@@ -132,7 +132,7 @@ class AContext:
             self.callers.setdefault(usr_of(f), set()).add((self.fn[-1], c.extent.start.offset))
         r = recalled(c)
         if r:
-            here = os.path.realpath(c.location.file.name)
+            here = real(c.location.file.name)
             if here.startswith(program.strong_dir):
                 self.refused.append("%s:%d: under %s/, a %s is asked for by %s: what is proved is handed what it needs:\n    %s"
                                     % (at(c)[0], at(c)[1], program.strong_name, r[1], r[0], line_at(here, c.location.line)[:150]))

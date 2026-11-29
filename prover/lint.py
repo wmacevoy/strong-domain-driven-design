@@ -85,7 +85,7 @@ from clang_edge import configure_libclang, probe   # noqa: E402
 from rules.a_context import AContext
 from rules.a_domain import ADomain
 from rules.a_window import AWindow
-from rules.names import CASTS, FUNCTIONS, Program, plain
+from rules.names import CASTS, FUNCTIONS, Program, plain, real
 from rules.nothing_leaves import NothingLeaves
 from rules.one_name import OneName
 from rules.one_owner import OneOwner
@@ -120,7 +120,7 @@ class Walk:
         f = c.location.file
         entered = False
         if f is not None:
-            path = os.path.realpath(f.name)
+            path = real(f.name)
             if not path.startswith(self.program.subject_dir):
                 return                                              # the system's, and INCLUDE's: not this program
             if c.kind in ONCE:
@@ -182,7 +182,7 @@ def main():
     for root, _, names in sorted(os.walk(program.subject)):
         for f in sorted(names):
             if f.endswith(SOURCES + HEADERS):
-                path = os.path.realpath(os.path.join(root, f))
+                path = real(os.path.join(root, f))
                 files.append(path)
                 if not only:
                     one_owner.see_text(path, plain(open(path, encoding="utf-8", errors="replace").read()))
@@ -198,7 +198,7 @@ def main():
             unread.append("%s: %s" % (os.path.relpath(path, program.subject), errors[0].spelling))
         reached.add(path)
         for inc in tu.get_includes():
-            reached.add(os.path.realpath(inc.include.name))
+            reached.add(real(inc.include.name))
         walk.visit(tu.cursor)
 
     if a_domain is not None:

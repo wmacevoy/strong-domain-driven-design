@@ -55,6 +55,7 @@ import re
 
 import clang.cindex as ci
 from clang.cindex import CursorKind as K
+from .names import real
 
 USES = (K.DECL_REF_EXPR, K.MEMBER_REF_EXPR, K.TYPE_REF, K.TEMPLATE_REF, K.CALL_EXPR, K.OVERLOADED_DECL_REF)
 DECLARES = (K.FUNCTION_DECL, K.CXX_METHOD, K.CONSTRUCTOR, K.FIELD_DECL, K.TYPEDEF_DECL, K.TYPE_ALIAS_DECL, K.VAR_DECL)
@@ -142,7 +143,7 @@ class ADomain:
         return here is not None and here[0] in self.named_only
 
     def rel(self, path):
-        return os.path.relpath(os.path.realpath(path), self.program.subject_dir)
+        return os.path.relpath(real(path), self.program.subject_dir)
 
     def domain_of(self, rel):
         """The domain whose directory holds the file, the deepest if several; None if none."""
@@ -154,7 +155,7 @@ class ADomain:
         return best
 
     def ours(self, path):
-        return os.path.realpath(path).startswith(self.program.subject_dir)
+        return real(path).startswith(self.program.subject_dir)
 
     def check_files(self, paths, include_dirs):
         """Every source and header of the program is of a domain, and includes no other domain's inside; every ABI
@@ -208,7 +209,7 @@ class ADomain:
         other domain's file, anything."""
         if c.semantic_parent is None or c.semantic_parent.kind not in (K.NAMESPACE, K.TRANSLATION_UNIT):
             return                                      # a member, a local: its class or function is what is placed
-        if not c.location.file or os.path.realpath(c.location.file.name) != path:
+        if not c.location.file or real(c.location.file.name) != path:
             return
         if c.kind == K.FUNCTION_DECL and (c.spelling == "main" or (c.mangled_name and not c.mangled_name.startswith("_Z"))):
             return                                      # main, and what has C's linkage: in no namespace, by the language

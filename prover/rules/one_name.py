@@ -21,7 +21,7 @@ import os
 
 from clang.cindex import CursorKind as K
 
-from .names import callee, fresh, line_at, overlap, taken_by_name, words
+from .names import callee, fresh, line_at, overlap, taken_by_name, words, real
 
 
 class OneName:
@@ -38,7 +38,7 @@ class OneName:
             return
         program = self.program
         strong = program.under_strong(f) and os.path.basename(f.location.file.name) != "caller.h"
-        ours = f.location.file is not None and os.path.realpath(f.location.file.name).startswith(program.subject_dir)
+        ours = f.location.file is not None and real(f.location.file.name).startswith(program.subject_dir)
         self.calls += 1
         self.proved_calls += strong
         params, given, ch = list(f.get_arguments()), list(c.get_arguments()), list(c.get_children())

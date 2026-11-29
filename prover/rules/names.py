@@ -8,6 +8,14 @@ import os
 import re
 
 from clang.cindex import CursorKind as K, TypeKind as TK
+import functools
+
+
+@functools.lru_cache(maxsize=None)
+def real(path):
+    """os.path.realpath, once for each name: the files do not change while the lint runs, and a walk asks
+    of every node's file, which was half of the lint's time (2026-11-29: 621,747 calls, 23 s of 45)."""
+    return os.path.realpath(path)
 
 SKIP = (K.UNEXPOSED_EXPR, K.PAREN_EXPR, K.CXX_STATIC_CAST_EXPR, K.CXX_REINTERPRET_CAST_EXPR,
         K.CXX_CONST_CAST_EXPR, K.CSTYLE_CAST_EXPR, K.CXX_FUNCTIONAL_CAST_EXPR)
@@ -92,17 +100,17 @@ class Program:
     """Where the program is: SUBJECT (its directory), and STRONG (the directory under it where what is proved stands)."""
 
     def __init__(self, subject, strong):
-        self.subject = os.path.realpath(subject)
+        self.subject = real(subject)
         self.subject_dir = self.subject + os.sep
         self.strong_name = strong.strip("/")            # as it is written in a message
         self.strong_dir = os.path.join(self.subject, self.strong_name) + os.sep
 
     def under_strong(self, cursor):
         f = cursor.location.file
-        return f is not None and os.path.realpath(f.name).startswith(self.strong_dir)
+        return f is not None and real(f.name).startswith(self.strong_dir)
 
     def at(self, c):
-        return os.path.relpath(os.path.realpath(c.location.file.name), self.subject), c.location.line
+        return os.path.relpath(real(c.location.file.name), self.subject), c.location.line
 
     def proved_record(self, t):
         """The class declared under STRONG that this type is, or points or refers to; or None."""
@@ -169,7 +177,7 @@ class Program:
             if n in ("operator->", "operator*") and len(given) == 1:
                 return self.name_of(given[0])
             if n in ("c_str", "data", "front", "back", "begin", "end", "find", "at", "rbegin", "lower_bound", "upper_bound") and ch and ch[0].kind == K.MEMBER_REF_EXPR \
-                    and not (e.referenced.location.file and os.path.realpath(e.referenced.location.file.name).startswith(self.subject_dir)):
+                    and not (e.referenced.location.file and real(e.referenced.location.file.name).startswith(self.subject_dir)):
                 sub = list(ch[0].get_children())       # the bytes a string or a vector keeps: some part of it
                 base = self.name_of(sub[0]) if sub else ("this", [])
                 return None if base is None else (base[0], base[1] + ["*"])
