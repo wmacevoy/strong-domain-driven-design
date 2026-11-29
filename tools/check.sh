@@ -4,7 +4,7 @@
 # at the commit tools/gosh.commit names, from the checkout beside this project. Success prints "check: PASS". It refuses to start without what it
 # needs (SE1/T2).
 #
-#     tools/check.sh          everything: what a merge is held to
+#     tools/check.sh          everything: what a merge is held to (run it by tools/check-at.sh, at a commit)
 #     tools/check.sh --lite   while working: the prover's own tests alone
 #
 # gosh's proofs stand in gosh, beside its classes, and gosh runs them by its tools/proofs.sh with
