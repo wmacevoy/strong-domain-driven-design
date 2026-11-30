@@ -443,6 +443,43 @@ def ingress_cases():
     got, out = ingress(replace("sample/weak/outside.h", "  return true;", "  return tank.at() <= 100;"))
     check("ingress: code that is not proved calls a proved method by a name that is not _checked, though nothing could fail: refused",
           got == 1 and "calls at on tank" in out, "(exit %d) %s" % (got, out.strip()[-300:]))
+    # A proved object is held by its name where the name is in scope: a local, to the end of its
+    # block; another object of that name after it is not the proved one.
+    blocks = """inline uint32_t two_kinds( uint32_t anything )
+{
+  if ( anything <= 100 ) {
+    Tank kept;
+    kept.fill_checked( LevelChecked( anything ) );%s
+  }
+  struct Other { uint32_t at() const { return 0; } };
+  Other kept;
+  return kept.at();
+}
+"""
+    got, out = ingress(replace("sample/weak/outside.h", "  return true;\n}\n", "  return true;\n}\n\n" + blocks % ""))
+    check("ingress: a local of a proved class, and after its block another of the same name that is not: accepted",
+          got == 0 and "ingress: ok" in out, "(exit %d) %s" % (got, out.strip()[-300:]))
+    got, out = ingress(replace("sample/weak/outside.h", "  return true;\n}\n", "  return true;\n}\n\n" + blocks % "\n    anything = kept.at();"))
+    check("ingress: the same, and the proved one called by a name that is not _checked inside its block: refused",
+          got == 1 and "calls at on kept" in out and out.count("calls at on kept") == 1, "(exit %d) %s" % (got, out.strip()[-300:]))
+    # A file that says what a proved class's name is itself, as a type that is not proved, means
+    # its own by the name, and the proved one only as ::NAME.
+    own = """namespace Elsewhere {
+struct Gauge { uint32_t at() const { return 0; } };
+typedef Gauge Tank;
+inline uint32_t read( const Tank& tank ) { return tank.at(); }%s
+}
+"""
+    def writes(more):
+        def edit(work):
+            open(os.path.join(work, "sample", "weak", "elsewhere.h"), "w").write(own % more)
+        return edit
+    got, out = ingress(writes(""))
+    check("ingress: a file's own typedef of the proved class's name, for a type that is not proved: accepted",
+          got == 0 and "ingress: ok" in out, "(exit %d) %s" % (got, out.strip()[-300:]))
+    got, out = ingress(writes("\ninline uint32_t also( const Strong::Tank& real ) { return real.at(); }"))
+    check("ingress: the same file, and the proved class by its whole name, called by a name that is not _checked: refused",
+          got == 1 and "calls at on real" in out and "on tank" not in out, "(exit %d) %s" % (got, out.strip()[-300:]))
     def moved(work):
         shutil.move(os.path.join(work, "sample", "weak", "outside.h"), os.path.join(work, "sample", "strong", "outside.h"))
     got, out = ingress(moved)
