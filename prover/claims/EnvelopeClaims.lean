@@ -1,8 +1,8 @@
 import EnvelopeOwed
 
 /-! The proofs about Envelope: a DRAFT by draft.py. Nothing here is trusted, and nothing here says
-what is owed: that is `Envelope.Owed`, generated from the class. Each statement was tried by one
-automatic proof; a statement it did not close is `sorry`, marked LEFT, which the audit refuses. -/
+what is owed: that is `Envelope.Owed`, generated from the class. Each statement was tried by the
+automatic proofs; a statement they did not close is `sorry`, marked LEFT, which the audit refuses. -/
 
 set_option maxHeartbeats 400000
 

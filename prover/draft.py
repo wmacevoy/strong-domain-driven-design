@@ -180,8 +180,8 @@ def loop_lemma(c, L, unfold):
 def write(c, owed, unfold, left, path, second=frozenset()):
     L = ["import %sOwed" % c, "",
          "/-! The proofs about %s: a DRAFT by draft.py. Nothing here is trusted, and nothing here says" % c,
-         "what is owed: that is `%s.Owed`, generated from the class. Each statement was tried by one" % c,
-         "automatic proof; a statement it did not close is `sorry`, marked LEFT, which the audit refuses. -/", "",
+         "what is owed: that is `%s.Owed`, generated from the class. Each statement was tried by the" % c,
+         "automatic proofs; a statement they did not close is `sorry`, marked LEFT, which the audit refuses. -/", "",
          "set_option maxHeartbeats 400000", "",
          "namespace %s" % c, "namespace Claims", ""]
     lemmas = {}
