@@ -51,6 +51,21 @@ def tactic(unfold, intros=True):
     return t if intros else t.replace("intros; ", "")
 
 
+# The second automatic proof, tried on what the first leaves: of a reader that tests a size and then
+# reads below it. The first unfolds each read into an array's lookup, which it cannot tie to the
+# test; this splits on each test in turn and, below it, rewrites each read as the byte
+# (Prooc.Bytes.read_of_lt, its bound by omega from the test; a read is never unfolded), three rounds
+# deep, then the first's end: simp_all, and grind told that size() is the number of bytes.
+ROUND = "(try simp (disch := omega) [%s, Prooc.Bytes.read_of_lt] at *) <;> (try split) <;> (try split at *)"
+SIZED = "intros; %s <;> %s <;> %s <;> (try simp_all [%%s]) <;> grind [Prooc.Bytes.size_toNat]" % ((ROUND,) * 3)
+
+
+def sized(unfold):
+    """The second automatic proof, unfolding what is given but a read: that is rewritten only below
+    a test, as the byte."""
+    return SIZED % ((", ".join(u for u in unfold if u != "Prooc.Bytes.read"),) * 4)
+
+
 def unfolding(name, unfold):
     """What a statement's automatic proof unfolds: the bytes too, unless it is of memory alone."""
     return unfold if name.endswith("_safe") or "_never_" in name else unfold + CONTENTS
@@ -162,7 +177,7 @@ def loop_lemma(c, L, unfold):
         "    · right; " + tactic(unfold + CONTENTS, intros=False), ""])
 
 
-def write(c, owed, unfold, left, path):
+def write(c, owed, unfold, left, path, second=frozenset()):
     L = ["import %sOwed" % c, "",
          "/-! The proofs about %s: a DRAFT by draft.py. Nothing here is trusted, and nothing here says" % c,
          "what is owed: that is `%s.Owed`, generated from the class. Each statement was tried by one" % c,
@@ -189,6 +204,8 @@ def write(c, owed, unfold, left, path):
                   % (lemma, enough, "".join(" " + n for n, _ in lp["fixed"]), enough, lp["start"]),
                   "  simp only at hs",
                   "  " + tactic(unfolding(name, unfold), intros=False)]
+        elif name in second:
+            L.append("  " + sized(unfolding(name, unfold)))
         else:
             L.append("  " + tactic(unfolding(name, unfold)))
         L.append("")
@@ -200,7 +217,7 @@ def write(c, owed, unfold, left, path):
 SECONDS = int(os.environ.get("DRAFT_SECONDS", "30"))
 
 
-def alone(lean, c, owed, unfold, path, workers=4):
+def alone(lean, c, owed, unfold, path, workers=4, tried=None, second=frozenset()):
     """The statements the automatic proof does not close, each tried in its own run of Lean, with
     every other statement left as sorry, and given SECONDS of wall clock: one statement whose search
     does not end (maxHeartbeats does not bound all of it) is then LEFT, and does not stall the rest."""
@@ -208,7 +225,7 @@ def alone(lean, c, owed, unfold, path, workers=4):
     names = [n for n, _ in owed]
     def one(name):
         p = "%s.%s.try.lean" % (path[:-len(".lean")], name)
-        write(c, owed, unfold, set(names) - {name}, p)
+        write(c, owed, unfold, set(names) - {name}, p, second)
         try:
             bad, r = failing(lean, p, owed, timeout=SECONDS)
             return name if name in bad or r.returncode not in (0, 1) else None
@@ -217,7 +234,7 @@ def alone(lean, c, owed, unfold, path, workers=4):
         finally:
             os.remove(p)
     with ThreadPoolExecutor(workers) as pool:
-        return {n for n in pool.map(one, names) if n}
+        return {n for n in pool.map(one, names if tried is None else [n for n in names if n in tried]) if n}
 
 
 def failing(lean, path, owed, timeout=None):
@@ -334,7 +351,9 @@ def main():
     if any("Prooc.count" in open("gen/%sModel.lean" % d.split(".")[0]).read() for d in unfold if not d.startswith(("Prooc.", "BitVec."))):
         unfold += COUNTING
     left = alone(lean, c, owed, unfold, path)
-    write(c, owed, unfold, left, path)
+    second = left - alone(lean, c, owed, unfold, path, tried=left, second=left) if left else set()
+    left -= second
+    write(c, owed, unfold, left, path, second)
     still, r = failing(lean, path, owed)
     if still or r.returncode not in (0, 1):
         print(r.stdout + r.stderr)
