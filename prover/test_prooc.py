@@ -590,7 +590,7 @@ def lint(old=None, new=None):
         open(os.path.join(d, "inc", "retain.hpp"), "w").write(LINT_RETAIN)
         open(os.path.join(d, "p", "weak", "use.cc"), "w").write(weak)
         r = subprocess.run([sys.executable, os.path.join(HERE, "lint.py")], capture_output=True, text=True,
-                           env=dict(os.environ, SUBJECT=os.path.join(d, "p"), STRONG="strong", INCLUDE=os.path.join(d, "inc")))
+                           env=dict(os.environ, SUBJECT=os.path.join(d, "p"), STRONG="strong", INCLUDE=os.path.join(d, "inc"), LINT_CACHE="off"))
         return r.returncode, r.stdout + r.stderr
 
 
@@ -638,7 +638,7 @@ def domain_lint(edit=None, sample=None, env=None):
             open(os.path.join(d, "p", rel), "w").write(text)
         os.makedirs(os.path.join(d, "p", "strong"), exist_ok=True)
         r = subprocess.run([sys.executable, os.path.join(HERE, "lint.py")], capture_output=True, text=True,
-                           env=dict(os.environ, SUBJECT=os.path.join(d, "p"), STRONG="strong",
+                           env=dict(os.environ, SUBJECT=os.path.join(d, "p"), STRONG="strong", LINT_CACHE="off",
                                     **({"DOMAINS": "DOMAINS"} if "DOMAINS" in files else {}), **(env or {})))
         return r.returncode, r.stdout + r.stderr
 
@@ -753,6 +753,43 @@ def domain_cases():
     case("without a map, the rule is off: accepted, the inside used and all",
          lambda files: (files.pop("DOMAINS"), change("user/user.cc", "return length( n );", "return length( inches( n ) );")(files)), 0,
          ["lint: ok"])
+
+
+def lint_cache_cases():
+    """The lint's cache: a file is read as it was before only if nothing it rests on has changed,
+    and a copy of the program elsewhere reads what another copy read."""
+    def run(root, cache):
+        r = subprocess.run([sys.executable, os.path.join(HERE, "lint.py")], capture_output=True, text=True,
+                           env=dict(os.environ, SUBJECT=os.path.join(root, "p"), STRONG="strong", DOMAINS="DOMAINS",
+                                    LINT_CACHE=cache, LINT_ROOT=root))
+        out = r.stdout + r.stderr
+        m = re.search(r"lint: cache: (\d+) of (\d+) files", out)
+        return r.returncode, out, (int(m.group(1)), int(m.group(2))) if m else None
+    def write(root, files):
+        for rel, text in files.items():
+            os.makedirs(os.path.dirname(os.path.join(root, "p", rel)), exist_ok=True)
+            open(os.path.join(root, "p", rel), "w").write(text)
+        os.makedirs(os.path.join(root, "p", "strong"), exist_ok=True)
+    with tempfile.TemporaryDirectory() as d:
+        a, b, cache = os.path.join(d, "a"), os.path.join(d, "b"), os.path.join(d, "cache")
+        files = dict(DOMAIN_FILES)
+        write(a, files)
+        first = run(a, cache)
+        got, out, hits = run(a, cache)
+        check("lint: cached: the same program again: every file as it was read before, and the same said",
+              got == 0 and first[0] == 0 and hits and hits[0] == hits[1] > 0
+              and [x for x in out.split("\n") if not x.startswith("lint: cache")] == [x for x in first[1].split("\n") if not x.startswith("lint: cache")],
+              "(exit %d, %s) %s" % (got, hits, out.strip()[-300:]))
+        files["ruler/inch.h"] += "namespace q {}\nusing namespace q;\n"
+        write(a, files)
+        got, out, hits = run(a, cache)
+        check("lint: cached: a header changed since: what includes it is read again, and what it now does is refused",
+              got == 1 and "using namespace" in out and hits and hits[0] < hits[1], "(exit %d, %s) %s" % (got, hits, out.strip()[-300:]))
+        write(b, files)
+        again = run(b, cache)
+        check("lint: cached: a copy of the program elsewhere (LINT_ROOT): read as the first copy was, and refused the same",
+              again[0] == 1 and again[2] and again[2][0] == again[2][1] and [x for x in again[1].split("\n") if not x.startswith("lint: cache")]
+              == [x for x in out.split("\n") if not x.startswith("lint: cache")], "(exit %d, %s) %s" % (again[0], again[2], again[1].strip()[-300:]))
 
 
 def lint_cases():
@@ -979,6 +1016,7 @@ else:
     looping_asks()
     ingress_cases()
     lint_cases()
+    lint_cache_cases()
     domain_cases()
 red()
 print("FAIL: %d" % len(failures) if failures else "PASS")

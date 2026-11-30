@@ -85,6 +85,8 @@ def is_recall(x):
 
 
 class AContext:
+    STATE = ("refused", "needs", "gives", "callers", "names_of", "kept", "handed", "gives_back")      # what a file's walk adds (lint.py caches it, a file at a time)
+
     def __init__(self, program):
         self.program = program
         self.refused = []

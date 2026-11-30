@@ -15,6 +15,8 @@ VIEWS = ("string_view", "iterator", "span<")
 
 
 class NothingLeaves:
+    STATE = ("refused", "leaves", "seen")      # what a file's walk adds (lint.py caches it, a file at a time)
+
     def __init__(self, program):
         self.program = program
         self.refused = []

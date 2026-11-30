@@ -10,6 +10,8 @@ from .names import CASTS, NOT_EXPRESSION, inner, line_at
 
 
 class OwnBytes:
+    STATE = ("refused",)      # what a file's walk adds (lint.py caches it, a file at a time)
+
     def __init__(self, program):
         self.program = program
         self.refused = []

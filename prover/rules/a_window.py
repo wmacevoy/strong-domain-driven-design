@@ -17,6 +17,8 @@ from .names import callee, function_of, line_at, taken_by_name, real
 
 
 class AWindow:
+    STATE = ("refused", "made", "seen")      # what a file's walk adds (lint.py caches it, a file at a time)
+
     def __init__(self, program):
         self.program = program
         self.refused = []

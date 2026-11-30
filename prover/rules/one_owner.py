@@ -24,6 +24,8 @@ THREADS = r"\bstd\s*::\s*(?:thread|jthread|async)\b|\bpthread_create\b"
 
 
 class OneOwner:
+    STATE = ("refused", "shared", "seen")      # what a file's walk adds (lint.py caches it, a file at a time)
+
     def __init__(self, program):
         self.program = program
         self.refused = []

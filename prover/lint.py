@@ -74,8 +74,20 @@ It reads what is written at the call (SE1/U4, chosen), by Clang's library. So it
   - a call through a pointer to a function, a `std::function` or a virtual method: what it needs retained is not followed.
 A file it cannot read whole is refused, and named: nothing is said of what was not read.
 Exit 1 if anything is refused.
+
+Each file Clang reads (a source, or a header no source brings in) is read as it was last time, from
+LINT_CACHE (a directory; the prover's build/lint if unset; `off`, not at all), if nothing it rests
+on has changed (each file by where it is under LINT_ROOT, SUBJECT if unset, so that a copy of the
+program elsewhere, as a check of a commit makes, reads what another copy read): the lint's own files, the words Clang is given, the map of domains, every file it
+included, word for word, and which files under SUBJECT have the name of one it included (so that a
+header made since, found first, is not missed). What each rule found in it is kept, and put
+together with the others' as one reading of them all would have: what two files find of a header
+both include is said once.
 """
+import copy
+import hashlib
 import os
+import pickle
 import sys
 
 import clang.cindex as ci
@@ -104,6 +116,115 @@ SAID = (("made", "window%s made by code that is not proved (that its elements ar
         ("threads", "thread%s started (that what each is handed is its alone is read by a person)"),
         ("handlers", "signal handler%s (each runs between any two steps: that it touches nothing proved is read by a person)"),
         ("crossings", "crossing%s into another domain's inside that the map allows until it goes (DOMAINS: allow)"))
+
+
+def canon(x):
+    """X as something that can be compared and hashed: what a finding is, not how it is held."""
+    if isinstance(x, (set, frozenset)):
+        return frozenset(canon(y) for y in x)
+    if isinstance(x, (list, tuple)):
+        return tuple(canon(y) for y in x)
+    if isinstance(x, dict):
+        return tuple(sorted((canon(k), canon(v)) for k, v in x.items()))
+    return x
+
+
+def merge(rule, state):
+    """What a file's walk found (STATE of a fresh copy of RULE), added to RULE: as if one walk read
+    it after the files before. A finding a file before found already is not found again (it is of
+    a header they share); a key the files before gave a value keeps it."""
+    for name in rule.STATE:
+        have, more = getattr(rule, name), state[name]
+        if isinstance(have, list):
+            old = {canon(x) for x in have}
+            have.extend(x for x in more if canon(x) not in old)
+        elif isinstance(have, set):
+            have |= more
+        elif isinstance(have, dict):
+            for k, v in more.items():
+                if k not in have:
+                    have[k] = v
+                elif isinstance(have[k], set):
+                    have[k] |= v
+                elif isinstance(have[k], dict):
+                    for k2, v2 in v.items():
+                        have[k].setdefault(k2, v2)
+        else:
+            raise TypeError("lint: %s.%s cannot be put together" % (type(rule).__name__, name))
+
+
+def fresh(rule):
+    """A copy of RULE that has found nothing: what a file's walk adds is then its STATE."""
+    r = copy.copy(rule)
+    for name in rule.STATE:
+        setattr(r, name, type(getattr(rule, name))())
+    return r
+
+
+class Cache:
+    """What each file Clang read found, kept by what it rests on (see the head of this file)."""
+
+    def __init__(self, where, fixed, subject, root):
+        self.where = None if where == "off" else where
+        self.fixed = fixed          # the lint's files, Clang's words, the map: a digest
+        self.root = real(root) + os.sep
+        self.sums = {}              # path: digest of its bytes, this run
+        self.names = {}             # a file's name: the files under SUBJECT of that name
+        for root, _, files in os.walk(subject):
+            for f in files:
+                self.names.setdefault(f, []).append(os.path.join(root, f))
+        self.hits = self.misses = 0
+        if self.where:
+            os.makedirs(self.where, exist_ok=True)
+
+    def sum(self, path):
+        if path not in self.sums:
+            try:
+                self.sums[path] = hashlib.sha256(open(path, "rb").read()).hexdigest()
+            except OSError:
+                self.sums[path] = None
+        return self.sums[path]
+
+    def short(self, path):
+        """PATH as it is kept: under the root, from it."""
+        return path[len(self.root):] if path.startswith(self.root) else path
+
+    def long(self, path):
+        return path if os.path.isabs(path) else self.root + path
+
+    def file(self, path):
+        return os.path.join(self.where, hashlib.sha256((self.fixed + self.short(path)).encode()).hexdigest() + ".pickle")      # (a lint, or words, of their own: their own entries)
+
+    def rests(self, path, includes):
+        """What a reading of PATH rests on, but the lint and its words."""
+        files = [path] + includes
+        named = sorted({self.short(p) for f in files for p in self.names.get(os.path.basename(f), [])})
+        return [(self.short(f), self.sum(f)) for f in files], named
+
+    def get(self, path):
+        if not self.where or not os.path.exists(self.file(path)):
+            self.misses += 1
+            return None
+        try:
+            kept = pickle.load(open(self.file(path), "rb"))
+        except Exception:
+            kept = None
+        if kept:
+            kept["includes"] = [self.long(p) for p in kept["includes"]]
+        if not kept or kept["fixed"] != self.fixed or (kept["sums"], kept["named"]) != self.rests(path, kept["includes"]):
+            self.misses += 1
+            return None
+        self.hits += 1
+        return kept
+
+    def put(self, path, includes, states, unread):
+        if not self.where:
+            return
+        sums, named = self.rests(path, includes)
+        tmp = self.file(path) + ".%d" % os.getpid()
+        pickle.dump({"fixed": self.fixed, "includes": [self.short(p) for p in includes], "sums": sums, "named": named,
+                     "states": states, "unread": unread}, open(tmp, "wb"))
+        os.replace(tmp, self.file(path))
 
 
 class Walk:
@@ -167,8 +288,6 @@ def main():
         if only != "a domain" or a_domain is None:
             sys.exit("lint: cannot start: RULES may say only \"a domain\", with DOMAINS set")
         rules, seeing, calling, scoped = [a_domain], [a_domain], [], []
-    walk = Walk(program, seeing=seeing, calling=calling, scoped=scoped)
-
     configure_libclang()
     index = ci.Index.create()
     builtin = probe([os.environ.get("CC", "cc"), "-print-resource-dir"], "-resource-dir") \
@@ -176,6 +295,19 @@ def main():
     flags = ["-x", "c++", "-std=" + os.environ.get("STD", "gnu++20"), "-Wno-everything", "-I" + program.subject]
     flags += ["-I" + d for d in os.environ.get("INCLUDE", "").split(":") if d] + builtin
     flags += os.environ.get("FLAGS", "").split()     # words for Clang, as a build has them (-D, -U): which code is read
+
+    here = os.path.dirname(os.path.abspath(__file__))
+    fixed = hashlib.sha256()
+    for f in sorted([os.path.join(here, "lint.py"), os.path.join(here, "clang_edge.py")]
+                    + [os.path.join(here, "rules", x) for x in os.listdir(os.path.join(here, "rules")) if x.endswith(".py")]):
+        fixed.update(open(f, "rb").read())
+    root = real(os.environ.get("LINT_ROOT") or program.subject)
+    def under(word):        # a word for Clang, or a path, as it is wherever the root is
+        return word.replace(root + os.sep, "<root>/").replace(root, "<root>")
+    fixed.update(repr(([under(w) for w in flags], under(program.subject), program.strong_name, only, ci.conf.get_filename())).encode())
+    if a_domain is not None:
+        fixed.update(open(os.path.join(program.subject, os.environ["DOMAINS"]), "rb").read())
+    cache = Cache(os.environ.get("LINT_CACHE") or os.path.join(here, "build", "lint"), fixed.hexdigest(), program.subject, root)
 
     # one owner: threads and signal handlers by the words, in every file
     files = []
@@ -187,19 +319,31 @@ def main():
                 if not only:
                     one_owner.see_text(path, plain(open(path, encoding="utf-8", errors="replace").read()))
 
-    # by Clang's reading. Each source, then each header no source brought in.
+    # by Clang's reading. Each source, then each header no source brought in: each walked by rules
+    # that have found nothing, and what they found put with what the files before found.
+    walked = rules
     unread, reached = [], set()
     for path in [p for p in files if p.endswith(SOURCES)] + [p for p in files if p.endswith(HEADERS)]:
         if path in reached:
             continue
-        tu = index.parse(path, args=flags)
-        errors = [d for d in tu.diagnostics if d.severity >= ci.Diagnostic.Error]
-        if errors:
-            unread.append("%s: %s" % (os.path.relpath(path, program.subject), errors[0].spelling))
+        kept = cache.get(path)
+        if kept is None:
+            mine = {id(r): fresh(r) for r in walked}
+            walk = Walk(program, seeing=[mine[id(r)] for r in seeing], calling=[mine[id(r)] for r in calling],
+                        scoped=[mine[id(r)] for r in scoped])
+            tu = index.parse(path, args=flags)
+            errors = [d for d in tu.diagnostics if d.severity >= ci.Diagnostic.Error]
+            includes = list(dict.fromkeys(real(inc.include.name) for inc in tu.get_includes()))
+            walk.visit(tu.cursor)
+            kept = {"includes": includes, "unread": "%s: %s" % (os.path.relpath(path, program.subject), errors[0].spelling) if errors else None,
+                    "states": [{n: getattr(mine[id(r)], n) for n in r.STATE} for r in walked]}
+            cache.put(path, includes, kept["states"], kept["unread"])
+        if kept["unread"]:
+            unread.append(kept["unread"])
         reached.add(path)
-        for inc in tu.get_includes():
-            reached.add(real(inc.include.name))
-        walk.visit(tu.cursor)
+        reached.update(kept["includes"])
+        for r, state in zip(walked, kept["states"]):
+            merge(r, state)
 
     if a_domain is not None:
         a_domain.check_files(files, [d for d in os.environ.get("INCLUDE", "").split(":") if d])
@@ -209,6 +353,8 @@ def main():
         refused += r
         said.update(s)
 
+    if cache.where:
+        print("lint: cache: %d of %d files as they were read before (%s)" % (cache.hits, cache.hits + cache.misses, cache.where), file=sys.stderr)
     for r in unread:
         print("lint: could not be read whole (set INCLUDE to where its #includes are): %s" % r)
     for r in sorted(set(refused)):

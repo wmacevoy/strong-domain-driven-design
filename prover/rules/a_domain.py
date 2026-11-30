@@ -106,6 +106,8 @@ def read_map(path):
 
 
 class ADomain:
+    STATE = ("used", "said", "refused", "seen")      # what a file's walk adds (lint.py caches it, a file at a time)
+
     def __init__(self, program, map_path):
         self.program = program
         self.map_name = os.path.relpath(map_path, program.subject_dir)
