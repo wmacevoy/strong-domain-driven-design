@@ -7,7 +7,7 @@ meaning is a new version (`REQUIREMENTS_v5.md`); a spelling or lint fix is not. 
 Client: Warren MacEvoy, who is also the owner of gosh and of oopc · Date sent: 2026-11-18; v2, 2026-11-21; v3, 2026-12-03; v4, 2026-12-03 ·
 *Tell us what is wrong with it.*
 
-**v4 (2026-12-03), a draft, not accepted.** Claims are claims, and proofs are proofs (the client, 2026-12-03:
+**v4 (2026-12-03)** Claims are claims, and proofs are proofs (the client, 2026-12-03:
 "claims are not proofs. claims are claims, proofs are proofs."). Until v4 the glossary called a proof
 "claims", so the word meant the opposite of what SE1 means by it. v4 changes only words: the glossary's
 *claim*, *proof*, *the audit*, and a *strong domain*; and AUD-1, LRN-1, the agents, the inputs table and the
@@ -24,7 +24,7 @@ DOM-1 wording"): a program's proofs stand in the program, no longer under `domai
 records an answer the client gave the same day (Scope decisions: Lean in gosh's check and CI), and
 says where the prover's own suite is now (AUD-1). Everything else is v1's, unchanged; v1 is kept.
 
-**Accepted** by the client, 2026-12-03 ("accept v3"). Written by Claude Fable 5.2 from what the client said on 2026-11-17 and 18, in the
+**Accepted** by the client, 2026-12-03: v3 ("accept v3"), and v4 ("accept v4"). Written by Claude Fable 5.2 from what the client said on 2026-11-17 and 18, in the
 sessions where the spike was made. The client's words are quoted; everything else is the agent's
 reading, and is marked *(inferred)* until the client confirms it. The marks are kept, as where each reading came from.
 
