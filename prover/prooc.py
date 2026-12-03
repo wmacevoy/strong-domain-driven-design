@@ -11,7 +11,7 @@ It writes no C and nothing that ships.  For a class C in ordinary C++ it writes,
   COwed.lean    WHAT MUST BE PROVEN, as one statement, `C.Owed`: every method is safe (never `none`)
                 from any state that satisfies the invariant, and leaves the invariant true.  It
                 imports the model and nothing written by hand, so nothing written by hand can
-                change what it says.  A proof of it is `C.Claims.owed` in CClaims.lean, written by a
+                change what it says.  A proof of it is `C.Proof.owed` in CProof.lean, written by a
                 person or an agent, and trusted for nothing: Audit.lean checks it (see there)
   CDiff.lean, C_diff.cpp   the model and the C++ driven by the same numbers, to compare what they print
 

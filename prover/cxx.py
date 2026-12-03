@@ -1,7 +1,7 @@
 """What was read of a C++ class of the subset, as plain data: the tree between the reader
 (reader.py, which alone asks Clang and alone refuses) and the writers (model.py, owed.py,
 compare.py, which write Lean and C++ from it and refuse nothing). Its last section is the tree of a
-proof file, between proofs_reader.py and proofs.py.
+proof file, between claims_reader.py and claims.py.
 
 Each node is what the C++ says, already resolved by the reader: its types and widths (cxxtypes'
 Int, BytesT, GenT, ClassT), its literal values, which field, local, parameter or view a name is.
@@ -564,8 +564,8 @@ class Klass:
         return "".join(" " + lean_name(v) for v in self.generic[1]) if self.generic else ""
 
 
-# ---- a proof file (model/forall.h): read by proofs_reader.py, written by proofs.py as what is owed.
-# A PROVE's condition is a Cmp, Logic or LNot (`signed` always False) of conditions and numbers; a
+# ---- a proof file (model/forall.h): read by claims_reader.py, written by claims.py as what is owed.
+# A HOLDS's condition is a Cmp, Logic or LNot (`signed` always False) of conditions and numbers; a
 # number is a Lit, a Name (what: "var", a variable of the proof: a loop's), or one of these.
 # A proof is of a set of domains: the one whose file it is, and those proved before it. An object
 # is of any class of the set, and `obj` and `klass` say which object and which class (the name it
@@ -626,7 +626,7 @@ class Make(Node):
 
 @dataclass
 class Prove(Node):
-    """`PROVE( c );`: c must be shown to hold here."""
+    """`HOLDS( c );`: c must be shown to hold here."""
     c: Node
 
 
@@ -667,6 +667,6 @@ class AllBytes(Node):
 
 @dataclass
 class Proof(Node):
-    """`PROOF( name ) { body }`."""
+    """`CLAIM( name ) { body }`."""
     name: str
     body: list

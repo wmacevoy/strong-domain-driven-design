@@ -1,43 +1,43 @@
 /*
-  A proof written as a test that cannot be run.
+  A claim written as a test that cannot be run.
 
-  A proof here looks like the test a person would write if a machine could run it:
+  A claim here looks like the test a person would write if a machine could run it:
 
-      PROOF( name )
+      CLAIM( name )
       {
         for ( uint32_t limit : all<uint32_t>() ) {            every uint32_t there is, in turn
           ...
-          PROVE( condition );                                 and at each, this holds
+          HOLDS( condition );                                 and at each, this holds
         }
       }
 
   It is C++, and it compiles: so every name and type in it is checked by the compiler, against the
   class itself. It could even be run: all<T>() does step through every value of T, and
   all<T>( a, b ) through every one from a to b, both included. But two such loops of 32 bits, one
-  inside the other, are 2^64 rounds. Nobody runs it. It is read (proofs.py), as it would run:
+  inside the other, are 2^64 rounds. Nobody runs it. It is read (claims.py), as it would run:
 
     - `for ( T x : all<T>() )` says "for every x of T";
-    - `PROVE( condition )` says what must be shown to hold there, every time;
+    - `HOLDS( condition )` says what must be shown to hold there, every time;
     - a call of a method says that it ends, and reads and writes nothing outside what it is
       given: that too must be shown, for the call to stand in a proof;
     - what stands in a loop is done to whatever the rounds before left. A round knows of the
-      rounds before only this: the class's own invariant, and what the loop's last PROVEs say
+      rounds before only this: the class's own invariant, and what the loop's last HOLDS say
       without naming the loop's own variable (those are true when the next round begins). So
-      what a later round rests on is written, as a PROVE at the end of the loop.
+      what a later round rests on is written, as a HOLDS at the end of the loop.
 
-  If every statement the prover makes of this is proved, then every PROVE would hold in every
+  If every statement the prover makes of this is proved, then every HOLDS would hold in every
   round, were it run. So a person audits what is claimed by reading a test, in the language of
   the class, and need read nothing else. This header only makes the text compile.
 
   all<float> leaves out what is not a number, and the infinities: there is none from a to b when
-  a and b are finite. That is why a proof says its bounds.
+  a and b are finite. That is why a claim says its bounds.
 
   RUN SMALL. Compiled with PROOC_RUN, the same file is a test that can be run, at small bounds:
   each all<T>() of whole numbers steps through its first PROOC_EDGE values and its last PROOC_EDGE,
   and each every_bytes() through a fixed, seeded sample (the short sequences of a few edge bytes,
-  then a few of each length). PROVE then says which one is false, and where, and the run ends with
+  then a few of each length). HOLDS then says which one is false, and where, and the run ends with
   a failure. prove.sh runs it, with the byte view checked and under the sanitizers, before anything
-  is proved: so a claim that is false is found in a second, and what proofs.py makes of the file,
+  is proved: so a claim that is false is found in a second, and what claims.py makes of the file,
   which nothing else runs, is set against what the file does when it runs. A run that passes shows
   only the values it ran; it proves nothing.
 */
@@ -230,18 +230,18 @@ private:
 #endif
 
 #ifndef PROOC_RUN
-/* A proof: a function nobody calls. */
-#define PROOF( name ) void proof_##name( void )
+/* A claim: a function nobody calls. */
+#define CLAIM( name ) void claim_##name( void )
 
-/* What must be shown to hold here. (Were the proof ever run, a false one would end it.) */
-inline void PROVE( bool holds )
+/* What must be shown to hold here. (Were the claim ever run, a false one would end it.) */
+inline void HOLDS( bool holds )
 {
   if ( !holds ) {
     std::abort();
   }
 }
 #else
-/* Run small: each proof is called, in the order written; a PROVE that is false says which, and
+/* Run small: each claim is called, in the order written; a HOLDS that is false says which, and
    where, and the run ends (exit 1). Otherwise main says how many held. */
 struct prooc_proof
 {
@@ -262,25 +262,30 @@ struct prooc_register
 {
   prooc_register( const char* name, void ( *run )( void ) ) { prooc_proofs().push_back( prooc_proof{ name, run } ); }
 };
-#define PROOF( name ) \
-  void proof_##name( void ); \
-  static prooc_register prooc_registered_##name( #name, proof_##name ); \
-  void proof_##name( void )
+#define CLAIM( name ) \
+  void claim_##name( void ); \
+  static prooc_register prooc_registered_##name( #name, claim_##name ); \
+  void claim_##name( void )
 inline void prooc_prove( bool holds, const char* what, int line )
 {
   if ( !holds ) {
-    std::printf( "false when run at small bounds: PROVE( %s ), line %d\n", what, line );
+    std::printf( "false when run at small bounds: HOLDS( %s ), line %d\n", what, line );
     std::exit( 1 );
   }
   prooc_held() = prooc_held() + 1;
 }
-#define PROVE( ... ) prooc_prove( ( __VA_ARGS__ ), #__VA_ARGS__, __LINE__ )
+#define HOLDS( ... ) prooc_prove( ( __VA_ARGS__ ), #__VA_ARGS__, __LINE__ )
 int main()
 {
   for ( const prooc_proof& p : prooc_proofs() ) {
     p.run();
   }
-  std::printf( "%zu proofs run, %llu PROVEs held\n", prooc_proofs().size(), prooc_held() );
+  std::printf( "%zu claims run, %llu HOLDS held\n", prooc_proofs().size(), prooc_held() );
   return 0;
 }
 #endif
+
+/* The words until strong-domains' REQUIREMENTS_v4 (claims are claims, proofs are proofs), read as
+   CLAIM and HOLDS for one version more. */
+#define PROOF( name ) CLAIM( name )
+#define PROVE( ... ) HOLDS( __VA_ARGS__ )

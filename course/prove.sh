@@ -1,7 +1,7 @@
 #!/bin/sh
 # course/prove.sh NAME: prove the course's class NAME, whose files stand together in one folder of
-# course/: NAME.hpp (the class), NAME.claims.lean (the proof of what is owed), and, if there are,
-# NAME.proof.cpp (what is claimed, as a test that cannot be run) and NAME.proof-claims.lean.
+# course/: NAME.hpp (the class), NAME.proof.lean (the proof of what is owed), and, if there are,
+# NAME.claims.cpp (what is claimed, as a test that cannot be run) and NAME.claims-proof.lean.
 # It puts them where the prover looks (build/course/NAME) and runs prover/prove.sh. The tools are
 # this project's: tools/lean.sh and pixi install make them (or set LEAN and PYTHON).
 set -e
@@ -14,7 +14,7 @@ export LEAN PYTHON
 W=$PWD/build/course/$name
 rm -rf "$W/model" "$W/claims" "$W/proofs" && mkdir -p "$W/model" "$W/claims" "$W/proofs"
 cp "$at"/*.hpp "$W/model/"
-[ ! -f "$at/$name.claims.lean" ] || cp "$at/$name.claims.lean" "$W/claims/${name}Claims.lean"
-[ ! -f "$at/$name.proof.cpp" ] || cp "$at/$name.proof.cpp" "$W/proofs/$name.proof.cpp"
-[ ! -f "$at/$name.proof-claims.lean" ] || cp "$at/$name.proof-claims.lean" "$W/claims/${name}ProofClaims.lean"
+[ ! -f "$at/$name.proof.lean" ] || cp "$at/$name.proof.lean" "$W/proofs/${name}Proof.lean"
+[ ! -f "$at/$name.claims.cpp" ] || cp "$at/$name.claims.cpp" "$W/claims/$name.claims.cpp"
+[ ! -f "$at/$name.claims-proof.lean" ] || cp "$at/$name.claims-proof.lean" "$W/proofs/${name}ClaimsProof.lean"
 DOMAIN=$W prover/prove.sh "$name"

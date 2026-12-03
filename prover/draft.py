@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""draft.py C [-o FILE]: a first claims file for a class, written by trying one automatic proof of
+"""draft.py C [-o FILE]: a first proof file for a class, written by trying one automatic proof of
 each statement it owes, and leaving `sorry` where that does not close it.
 
 Run where prove.sh runs (the domain's directory), after prove.sh has compiled what is owed
-(build/COwed.olean). It writes FILE (claims/CClaims.lean if it is not given, and only if there is
+(build/COwed.olean). It writes FILE (proofs/CProof.lean if it is not given, and only if there is
 none there yet), then says which statements are left. A statement left is `sorry`, which the audit
 refuses: so a draft is never taken for a proof, and what is left is for a person or an agent.
 
 For each statement left it writes a folder, build/left/C/NAME/: the draft, a check that compiles
 it and says what NAME's proof rests on, and a brief: what an agent needs to prove NAME and nothing
 else, so that one agent may be given each, all at once. `draft.py --gather C` then puts each proof
-an agent wrote back into claims/CClaims.lean, if its check passes, and says which are still left.
+an agent wrote back into proofs/CProof.lean, if its check passes, and says which are still left.
 
-Nothing here is trusted, as nothing in a claims file is: what the automatic proof finds is checked
+Nothing here is trusted, as nothing in a proof file is: what the automatic proof finds is checked
 by Lean's kernel and audited as any proof is. It is only a way to spend less attention on the
 statements whose proof is to unfold the method, split on each `if`, and do the arithmetic.
 """
@@ -183,7 +183,7 @@ def write(c, owed, unfold, left, path, second=frozenset()):
          "what is owed: that is `%s.Owed`, generated from the class. Each statement was tried by the" % c,
          "automatic proofs; a statement they did not close is `sorry`, marked LEFT, which the audit refuses. -/", "",
          "set_option maxHeartbeats 400000", "",
-         "namespace %s" % c, "namespace Claims", ""]
+         "namespace %s" % c, "namespace Proof", ""]
     lemmas = {}
     for lp in counting_loops(c):
         name, text = loop_lemma(c, lp, unfold)
@@ -210,7 +210,7 @@ def write(c, owed, unfold, left, path, second=frozenset()):
             L.append("  " + tactic(unfolding(name, unfold)))
         L.append("")
     L += ["/-- Everything owed. -/", "theorem owed : %s.Owed :=" % c,
-          "  { %s }" % ", ".join(n for n, _ in owed), "", "end Claims", "end %s" % c, ""]
+          "  { %s }" % ", ".join(n for n, _ in owed), "", "end Proof", "end %s" % c, ""]
     open(path, "w").write("\n".join(L))
 
 
@@ -277,14 +277,14 @@ the last error.
 CHECK = """#!/bin/sh
 # Compiles the draft here, from the domain's build/, and says what {name} rests on.
 here=$(cd "$(dirname "$0")" && pwd)
-cp "$here/{klass}Claims.lean" "$here/.check.lean"
-printf '\n#print axioms {klass}.Claims.{name}\n' >> "$here/.check.lean"
+cp "$here/{klass}Proof.lean" "$here/.check.lean"
+printf '\n#print axioms {klass}.Proof.{name}\n' >> "$here/.check.lean"
 cd "{build}" && LEAN_PATH=. "{lean}" "$here/.check.lean" 2>&1
 """
 
 
 def theorem_text(text, name):
-    """The proof of theorem `name` in a claims file: the lines after its statement, to the next
+    """The proof of theorem `name` in a proof file: the lines after its statement, to the next
     theorem or to `owed`."""
     lines = text.split("\n")
     i = next(k for k, x in enumerate(lines) if x.startswith("theorem %s :" % name))
@@ -299,24 +299,24 @@ def briefs(c, owed, left, lean, tries=12):
             continue
         d = os.path.abspath(os.path.join("build", "left", c, name))
         os.makedirs(d, exist_ok=True)
-        shutil.copy("claims/%sClaims.lean" % c, os.path.join(d, "%sClaims.lean" % c))
+        shutil.copy("proofs/%sProof.lean" % c, os.path.join(d, "%sProof.lean" % c))
         open(os.path.join(d, "check.sh"), "w").write(CHECK.format(name=name, klass=c, build=os.path.abspath("build"),
                                                                   lean=os.path.abspath(lean) if os.sep in lean else lean))
         open(os.path.join(d, "BRIEF.md"), "w").write(BRIEF.format(
-            file=os.path.join(d, "%sClaims.lean" % c), name=name, statement=st, check=os.path.join(d, "check.sh"),
+            file=os.path.join(d, "%sProof.lean" % c), name=name, statement=st, check=os.path.join(d, "check.sh"),
             forbidden=", ".join(FORBIDDEN), klass=c, model=os.path.abspath("gen/%sModel.lean" % c),
             prooc=os.path.join(home, "Prooc.lean"), tries=tries))
 
 
 def gather(c, lean):
-    """Each proof an agent wrote in build/left/C/NAME, put back into claims/CClaims.lean if its
+    """Each proof an agent wrote in build/left/C/NAME, put back into proofs/CProof.lean if its
     check passes there and it uses nothing forbidden."""
-    path, root = "claims/%sClaims.lean" % c, os.path.join("build", "left", c)
+    path, root = "proofs/%sProof.lean" % c, os.path.join("build", "left", c)
     text = open(path).read()
     taken, refused = [], []
     for name in sorted(os.listdir(root)) if os.path.isdir(root) else []:
         d = os.path.join(root, name)
-        i, j, there = theorem_text(open(os.path.join(d, "%sClaims.lean" % c)).read(), name)
+        i, j, there = theorem_text(open(os.path.join(d, "%sProof.lean" % c)).read(), name)
         proof = there[i + 1:j]
         said = subprocess.run(["sh", os.path.join(d, "check.sh")], capture_output=True, text=True).stdout
         rests = said.strip().split("\n")[-1] if said.strip() else ""
@@ -341,9 +341,9 @@ def main():
     c, lean = a.klass, os.environ.get("LEAN", "lean")
     if a.gather:
         return gather(c, lean)
-    path = a.out or "claims/%sClaims.lean" % c
+    path = a.out or "proofs/%sProof.lean" % c
     if a.out is None and os.path.exists(path):
-        sys.exit("draft: %s is there already: a draft is written only where there are no claims (or name one with -o)" % path)
+        sys.exit("draft: %s is there already: a draft is written only where there is no proof (or name one with -o)" % path)
     if not os.path.exists("build/%sOwed.olean" % c):
         sys.exit("draft: build/%sOwed.olean is not there: prove.sh compiles what is owed first" % c)
     owed = statements(c)

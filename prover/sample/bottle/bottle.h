@@ -3,7 +3,7 @@
   Ordinary C++; nothing here knows the tool. What is always true of it is invariant().
 
   Its numbers are floats. A size, or a volume put in, that is not a number would break it (every
-  comparison with one is false): so it expects numbers from 0 up, and bottle.proof.cpp says so by
+  comparison with one is false): so it expects numbers from 0 up, and bottle.claims.cpp says so by
   the bounds it proves between.
 */
 #pragma once

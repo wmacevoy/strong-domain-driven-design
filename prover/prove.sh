@@ -1,8 +1,8 @@
 #!/bin/sh
-# prove.sh CLASS...: generate what is owed from the C++, check the claims' proof of it, audit that
+# prove.sh CLASS...: generate what is owed from the C++, check its proof, audit that
 # proof as something untrusted, and compare the model with the C++.
 # LEAN is the lean program (a release of Lean 4 unpacked anywhere; no packages are needed).
-# DOMAIN is a directory with model/C.hpp and claims/CClaims.lean (and scripts/C.py, if any): this
+# DOMAIN is a directory with model/C.hpp and proofs/CProof.lean (and scripts/C.py, if any): this
 # one, or another project's. gen/ and build/ are written there.
 # A class of another program is read where it stands, with no text of it kept here: from/C is one
 # line, the file's path under SUBJECT (that program's directory), and the class C of that file is
@@ -34,7 +34,7 @@ declares() {
 }
 before=""      # each domain proved so far in this run, NAME:CXXNAME:KIND: a proof file of a later one may use it
 for c in "$@"; do
-    kind=""; cname=""; used=""     # used: the compiled files of each class it uses, which its claims may import
+    kind=""; cname=""; used=""     # used: the compiled files of each class it uses, which its proof may import
     if [ -f "from/$c" ]; then
         : "${SUBJECT:?prove.sh: from/$c names a file of another program: set SUBJECT to its directory}"
         read -r rel kind cname < "from/$c"  # the file; "function" if C is one, not a class; or "class NAME"
@@ -42,7 +42,7 @@ for c in "$@"; do
         source="$SUBJECT/$rel"
         uses=""                             # further lines, "uses U": a class its methods take as a parameter, or it has as a part
         for u in $(sed -n 's/^uses //p' "from/$c"); do
-            [ -n "$READ_ONLY" ] || [ -f "build/${u}Claims.olean" ] || { echo "FAIL: $c: it uses $u, which is not proved yet: name $u before it"; exit 1; }
+            [ -n "$READ_ONLY" ] || [ -f "build/${u}Proof.olean" ] || { echo "FAIL: $c: it uses $u, which is not proved yet: name $u before it"; exit 1; }
             read -r urel _ < "from/$u"
             uses="$uses --uses $SUBJECT/$urel:$u"
             # and what it is read with, as its own from/ file says: its `only`, and where its methods are defined
@@ -50,7 +50,7 @@ for c in "$@"; do
             [ -z "$uonly" ] || uses="$uses --uses-option $u:only:$uonly"
             udef=$(sed -n 's/^defined //p' "from/$u")
             [ -z "$udef" ] || uses="$uses --uses-option $u:defined:$SUBJECT/$udef"
-            used="$used build/${u}Model.olean build/${u}Owed.olean build/${u}Claims.olean"
+            used="$used build/${u}Model.olean build/${u}Owed.olean build/${u}Proof.olean"
         done
         rm -f "gen/$c.read.hpp"
         # and "needs REL NAME": a name for a type or a number that it is written with, from the file REL
@@ -78,22 +78,22 @@ for c in "$@"; do
     # O(n^2) and it shows"): a class whose every input is as it was when it was last proved here is
     # not proved again. Its key is what the proof rests on: the Lean that checks it, the prover's own
     # files, what was generated of the class from its text just now (its model, what it owes, the
-    # comparison, the text read), its claims, proof file, script and from/declares lines, and the
+    # comparison, the text read), its proof, claims file, script and from/declares lines, and the
     # key of each class it uses (or, with a proof file, of every class before it). Anything else
     # changed is another key, and the class is proved as ever. Lean's kernel judged it, that time.
     # PROOF_CACHE=off proves every class again (a release does).
     deps=$( [ -f "from/$c" ] && sed -n 's/^uses //p' "from/$c" || true)
-    [ ! -f "proofs/$c.proof.cpp" ] || deps="$deps $(for b in $before; do echo "${b%%:*}"; done)"
+    [ ! -f "claims/$c.claims.cpp" ] || deps="$deps $(for b in $before; do echo "${b%%:*}"; done)"
     key=$( { "$LEAN" --version
-             (cd "$home" && cat prove.sh prooc.py cxx.py reader.py model.py cxxtypes.py owed.py compare.py subject.py clang_edge.py proofs.py proofs_reader.py Prooc.lean Audit.lean model/Bytes.hpp model/forall.h)
+             (cd "$home" && cat prove.sh prooc.py cxx.py reader.py model.py cxxtypes.py owed.py compare.py subject.py clang_edge.py claims.py claims_reader.py Prooc.lean Audit.lean model/Bytes.hpp model/forall.h)
              for f in "gen/${c}Model.lean" "gen/${c}Owed.lean" "gen/${c}Diff.lean" "gen/${c}_diff.cpp" "gen/$c.script" "gen/$c.subject.hpp" "gen/$c.read.hpp" \
-                      "claims/${c}Claims.lean" "claims/${c}ProofClaims.lean" "proofs/$c.proof.cpp" "scripts/$c.py" "from/$c" "declares/$c"; do
+                      "proofs/${c}Proof.lean" "proofs/${c}ClaimsProof.lean" "claims/$c.claims.cpp" "scripts/$c.py" "from/$c" "declares/$c"; do
                  [ ! -f "$f" ] || { echo "== $f"; cat "$f"; }
              done
              for u in $deps; do echo "== uses $u"; cat "build/$u.key" 2>/dev/null || echo "(no key)"; done
            } | sha256sum | cut -d' ' -f1 )
     if [ "${PROOF_CACHE:-on}" != off ] && [ -f "build/$c.key" ] && [ "$(cat "build/$c.key")" = "$key" ] \
-       && [ -f "build/${c}Claims.olean" ] && [ -f "build/$c.bundle" ]; then
+       && [ -f "build/${c}Proof.olean" ] && [ -f "build/$c.bundle" ]; then
         echo "PROVED $c: as when it was last proved here, every input the same (the cache: build/$c.key)"
         before="$before $c:${cname:-$c}:${kind:-class}"
         continue
@@ -101,18 +101,18 @@ for c in "$@"; do
     rm -f "build/$c.key"   # (until proved again: a failure now leaves no key that could match)
     "$LEAN" -o "build/${c}Model.olean" "gen/${c}Model.lean"
     "$LEAN" -o "build/${c}Owed.olean" "gen/${c}Owed.lean"
-    # What is owed is now fixed. The claims are compiled after it, and may not change it: Lean runs
-    # what a claims file says while it checks it, so the compiled files are compared before and after.
-    # No claims yet: draft.py writes a first one, each statement tried by one automatic proof, and
+    # What is owed is now fixed. The proof is compiled after it, and may not change it: Lean runs
+    # what a proof file says while it checks it, so the compiled files are compared before and after.
+    # No proof yet: draft.py writes a first one, each statement tried by one automatic proof, and
     # `sorry` marked LEFT where it did not close (a person or an agent proves those).
-    [ -f "claims/${c}Claims.lean" ] || "$PYTHON" "$home/draft.py" "$c"
+    [ -f "proofs/${c}Proof.lean" ] || "$PYTHON" "$home/draft.py" "$c"
     fixed=$(sha256sum build/Prooc.olean "build/${c}Model.olean" "build/${c}Owed.olean" $used)
-    "$LEAN" -o "build/${c}Claims.olean" "claims/${c}Claims.lean" || { echo "FAIL: $c: a proof does not hold (claims/${c}Claims.lean)"; exit 1; }
-    [ "$fixed" = "$(sha256sum build/Prooc.olean "build/${c}Model.olean" "build/${c}Owed.olean" $used)" ] || { echo "FAIL: $c: the claims changed what they are checked against"; exit 1; }
-    left=$(grep -c -- '-- LEFT: the automatic proof' "claims/${c}Claims.lean" || true)
-    [ "$left" = 0 ] || { echo "FAIL: $c: $left statements LEFT by draft.py in claims/${c}Claims.lean: prove them there"; exit 1; }
-    "$LEAN" --run build/Audit.lean "$c" > "build/$c.audit" || { cat "build/$c.audit"; echo "FAIL: $c: the audit refused the claims (claims/${c}Claims.lean)"; exit 1; }
-    "$bin/leanchecker" "${c}Claims" || { echo "FAIL: $c: Lean's kernel, asked again, does not accept the claims"; exit 1; }
+    "$LEAN" -o "build/${c}Proof.olean" "proofs/${c}Proof.lean" || { echo "FAIL: $c: a proof does not hold (proofs/${c}Proof.lean)"; exit 1; }
+    [ "$fixed" = "$(sha256sum build/Prooc.olean "build/${c}Model.olean" "build/${c}Owed.olean" $used)" ] || { echo "FAIL: $c: the proof changed what it is checked against"; exit 1; }
+    left=$(grep -c -- '-- LEFT: the automatic proof' "proofs/${c}Proof.lean" || true)
+    [ "$left" = 0 ] || { echo "FAIL: $c: $left statements LEFT by draft.py in proofs/${c}Proof.lean: prove them there"; exit 1; }
+    "$LEAN" --run build/Audit.lean "$c" > "build/$c.audit" || { cat "build/$c.audit"; echo "FAIL: $c: the audit refused the proof (proofs/${c}Proof.lean)"; exit 1; }
+    "$bin/leanchecker" "${c}Proof" || { echo "FAIL: $c: Lean's kernel, asked again, does not accept the proof"; exit 1; }
     # "compared no REASON": a class that cannot be made here as the C++ makes it (its constructor is
     # not read): the model is not set beside the C++, and what is proved says so, and why.
     uncompared=$( [ -f "from/$c" ] && sed -n 's/^compared no //p' "from/$c" || true)
@@ -135,7 +135,7 @@ for c in "$@"; do
             sha256sum "gen/$c.subject.hpp"
             if [ -f "gen/$c.read.hpp" ]; then echo "read with each pre(...) written again at the head of its method's body:"; sha256sum "gen/$c.read.hpp"; fi
         fi
-        sha256sum "$source" "gen/${c}Model.lean" "gen/${c}Owed.lean" "claims/${c}Claims.lean"
+        sha256sum "$source" "gen/${c}Model.lean" "gen/${c}Owed.lean" "proofs/${c}Proof.lean"
         cat "build/$c.audit"
         echo "the kernel, asked again (leanchecker): accepted"
     } > "build/$c.bundle"
@@ -143,33 +143,33 @@ for c in "$@"; do
     if [ -n "$uncompared" ]; then echo "PROVED $c: $(grep -c '^  [A-Za-z_]* : ' "gen/${c}Owed.lean") statements$inv; NOT COMPARED with the C++: $uncompared"; echo "not compared with the C++: $uncompared" >> "build/$c.bundle"
     else echo "PROVED $c: $(grep -c '^  [A-Za-z_]* : ' "gen/${c}Owed.lean") statements; model and C++ agree on $(wc -l < "build/$c.cpp.out") lines$inv"; fi
     "$PYTHON" "$home/review.py" "$c" || echo "REVIEW $c: not made (review.py failed): read the invariant by hand"
-    # What is claimed of the class as a test that cannot be run (proofs/C.proof.cpp; model/forall.h says how
-    # it is read): compiled as the C++ it is, made what is owed by proofs.py, and proved and audited as above.
-    if [ -f "proofs/$c.proof.cpp" ]; then
-        "$CXX" -std=c++17 -fsyntax-only -Wall -Wextra -Werror -Imodel -I"$home/model" ${SUBJECT:+-I"$SUBJECT"} "proofs/$c.proof.cpp" || { echo "FAIL: $c: proofs/$c.proof.cpp does not compile"; exit 1; }
+    # What is claimed of the class as a test that cannot be run (claims/C.claims.cpp; model/forall.h says how
+    # it is read): compiled as the C++ it is, made what is owed by claims.py, and proved and audited as above.
+    if [ -f "claims/$c.claims.cpp" ]; then
+        "$CXX" -std=c++17 -fsyntax-only -Wall -Wextra -Werror -Imodel -I"$home/model" ${SUBJECT:+-I"$SUBJECT"} "claims/$c.claims.cpp" || { echo "FAIL: $c: claims/$c.claims.cpp does not compile"; exit 1; }
         withs=""; for w in $before; do withs="$withs --with $w"; done
         [ "$kind" != function ] || withs="$withs --with $c:${cname:-$c}:function"    # a function's own file calls it
-        "$PYTHON" "$home/proofs.py" "proofs/$c.proof.cpp" --class "$c" --named "${cname:-$c}" $withs -Imodel -I"$home/model" ${SUBJECT:+-I"$SUBJECT"} -o gen >/dev/null || { echo "FAIL: $c: proofs/$c.proof.cpp is not read"; exit 1; }
-        # the models of the domains beside it that the file uses, which the claims may not change either
-        beside=$(sed -n 's/^import \(.*\)Model$/build\/\1Model.olean/p' "gen/${c}ProofOwed.lean" | grep -v "^build/${c}Model.olean$" || true)
-        # Run small (model/forall.h, PROOC_RUN), once proofs.py has read it (what it does not know is
+        "$PYTHON" "$home/claims.py" "claims/$c.claims.cpp" --class "$c" --named "${cname:-$c}" $withs -Imodel -I"$home/model" ${SUBJECT:+-I"$SUBJECT"} -o gen >/dev/null || { echo "FAIL: $c: claims/$c.claims.cpp is not read"; exit 1; }
+        # the models of the domains beside it that the file uses, which the proof may not change either
+        beside=$(sed -n 's/^import \(.*\)Model$/build\/\1Model.olean/p' "gen/${c}ClaimsOwed.lean" | grep -v "^build/${c}Model.olean$" || true)
+        # Run small (model/forall.h, PROOC_RUN), once claims.py has read it (what it does not know is
         # refused first, not run): the same file as a test that runs, at its loops' edges and a seeded
         # sample, with the byte view checked and under the sanitizers. A claim that is false fails here
-        # in a second, before Lean; and what proofs.py made of the file is set against a run of it.
-        "$CXX" -std=c++17 -O1 -g -DPROOC_RUN -DPROOC_CHECKED -fsanitize=address,undefined -fno-sanitize-recover=all -Imodel -I"$home/model" ${SUBJECT:+-I"$SUBJECT"} "proofs/$c.proof.cpp" -o "build/${c}_run" || { echo "FAIL: $c: proofs/$c.proof.cpp does not compile to run"; exit 1; }
-        ran=$(ASAN_OPTIONS=detect_leaks=0 "build/${c}_run" 2>&1) || { echo "$ran" | tail -n 8; echo "FAIL: $c: a PROVE of proofs/$c.proof.cpp is not proved: run at small bounds, it is false, or the run committed a memory error"; exit 1; }
-        echo "RAN $c, proofs/$c.proof.cpp at small bounds: $ran (a test: it proves nothing)"
-        "$LEAN" -o "build/${c}ProofOwed.olean" "gen/${c}ProofOwed.lean"
-        fixed=$(sha256sum build/Prooc.olean "build/${c}Model.olean" $beside "build/${c}ProofOwed.olean")
-        "$LEAN" -o "build/${c}ProofClaims.olean" "claims/${c}ProofClaims.lean" || { echo "FAIL: $c: a PROVE of proofs/$c.proof.cpp is not proved (claims/${c}ProofClaims.lean)"; exit 1; }
-        [ "$fixed" = "$(sha256sum build/Prooc.olean "build/${c}Model.olean" $beside "build/${c}ProofOwed.olean")" ] || { echo "FAIL: $c: the claims changed what they are checked against"; exit 1; }
-        "$LEAN" --run build/Audit.lean "${c}Proof" > "build/${c}Proof.audit" || { cat "build/${c}Proof.audit"; echo "FAIL: $c: the audit refused the claims (claims/${c}ProofClaims.lean)"; exit 1; }
-        "$bin/leanchecker" "${c}ProofClaims" || { echo "FAIL: $c: Lean's kernel, asked again, does not accept the claims of its proofs"; exit 1; }
-        {   echo "and of the same class: what proofs/$c.proof.cpp claims"
-            sha256sum "proofs/$c.proof.cpp" "gen/${c}ProofOwed.lean" "claims/${c}ProofClaims.lean"; (cd "$home" && sha256sum proofs.py proofs_reader.py model/forall.h)
-            cat "build/${c}Proof.audit"
+        # in a second, before Lean; and what claims.py made of the file is set against a run of it.
+        "$CXX" -std=c++17 -O1 -g -DPROOC_RUN -DPROOC_CHECKED -fsanitize=address,undefined -fno-sanitize-recover=all -Imodel -I"$home/model" ${SUBJECT:+-I"$SUBJECT"} "claims/$c.claims.cpp" -o "build/${c}_run" || { echo "FAIL: $c: claims/$c.claims.cpp does not compile to run"; exit 1; }
+        ran=$(ASAN_OPTIONS=detect_leaks=0 "build/${c}_run" 2>&1) || { echo "$ran" | tail -n 8; echo "FAIL: $c: a HOLDS of claims/$c.claims.cpp is not proved: run at small bounds, it is false, or the run committed a memory error"; exit 1; }
+        echo "RAN $c, claims/$c.claims.cpp at small bounds: $ran (a test: it proves nothing)"
+        "$LEAN" -o "build/${c}ClaimsOwed.olean" "gen/${c}ClaimsOwed.lean"
+        fixed=$(sha256sum build/Prooc.olean "build/${c}Model.olean" $beside "build/${c}ClaimsOwed.olean")
+        "$LEAN" -o "build/${c}ClaimsProof.olean" "proofs/${c}ClaimsProof.lean" || { echo "FAIL: $c: a HOLDS of claims/$c.claims.cpp is not proved (proofs/${c}ClaimsProof.lean)"; exit 1; }
+        [ "$fixed" = "$(sha256sum build/Prooc.olean "build/${c}Model.olean" $beside "build/${c}ClaimsOwed.olean")" ] || { echo "FAIL: $c: the proof changed what it is checked against"; exit 1; }
+        "$LEAN" --run build/Audit.lean "${c}Claims" > "build/${c}Claims.audit" || { cat "build/${c}Claims.audit"; echo "FAIL: $c: the audit refused the proof (proofs/${c}ClaimsProof.lean)"; exit 1; }
+        "$bin/leanchecker" "${c}ClaimsProof" || { echo "FAIL: $c: Lean's kernel, asked again, does not accept the proof of its claims"; exit 1; }
+        {   echo "and of the same class: what claims/$c.claims.cpp claims"
+            sha256sum "claims/$c.claims.cpp" "gen/${c}ClaimsOwed.lean" "proofs/${c}ClaimsProof.lean"; (cd "$home" && sha256sum claims.py claims_reader.py model/forall.h)
+            cat "build/${c}Claims.audit"
         } >> "build/$c.bundle"
-        echo "PROVED $c, as proofs/$c.proof.cpp says it: $(grep -c 'PROVE(' "proofs/$c.proof.cpp") PROVEs in $(grep -c '^PROOF(' "proofs/$c.proof.cpp") proofs, every round of every loop"
+        echo "PROVED $c, as claims/$c.claims.cpp says it: $(grep -c -E '(HOLDS|PROVE)\(' "claims/$c.claims.cpp") HOLDS in $(grep -c -E '^(CLAIM|PROOF)\(' "claims/$c.claims.cpp") claims, every round of every loop"
     fi
     echo "$key" > "build/$c.key"
     before="$before $c:${cname:-$c}:${kind:-class}"

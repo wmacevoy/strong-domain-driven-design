@@ -1,6 +1,6 @@
 /*
   prover sample: a jar of at most 100 beans. With fits (fits.h) it is a set of two domains, and
-  proofs/Jar.proof.cpp is a proof of the set: it makes two jars and calls the function.
+  claims/Jar.claims.cpp is a claim of the set: it makes two jars and calls the function.
 */
 #pragma once
 #include <cstdint>

@@ -82,7 +82,7 @@ def ofArray (v : Vector (BitVec 8) m) (j n : Nat) : Option Bytes :=
     some ⟨v.toArray.extract j (j + n), by simp [Array.size_extract]; omega⟩
   else none
 
-/-- For claims: byte `i` of the view, and 0 outside it. (`read` is what the model uses: it fails outside.) -/
+/-- For proofs: byte `i` of the view, and 0 outside it. (`read` is what the model uses: it fails outside.) -/
 def byte (b : Bytes) (i : Nat) : BitVec 8 := b.bytes.getD i 0
 
 /-- Inside the view, a read is the byte. -/
