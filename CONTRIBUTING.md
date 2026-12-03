@@ -39,7 +39,7 @@ change that makes a line here untrue updates it in the same change.
   No CI yet.
 - **Success prints:** `check: PASS`
 - **Instruments, and how to see each fire:**
-  - the audit of the claims: `prover/test_prooc.py`, which runs claims files made to cheat;
+  - the audit of the proof: `prover/test_prooc.py`, which runs proof files made to cheat;
   - gosh's proofs: gosh's `tools/proofs-red.py` breaks each of its domains and rules, and each
     proof fails or the program is refused;
   - the check's own start: run it with `PYTHON=python3`, and it says `check: cannot start`.
@@ -52,7 +52,7 @@ change that makes a line here untrue updates it in the same change.
 - **Nothing written from gosh's code goes into oopc.** gosh is private and GPL-3.0-or-later; oopc is
   public. Files written from gosh carry gosh's copyright line.
 - **`gen/` is generated, never edited.** It is committed so that what is owed can be read.
-- **A claims file is trusted for nothing,** and is a program: do not check one from a stranger
+- **A proof file is trusted for nothing,** and is a program: do not check one from a stranger
   outside a sandbox.
 - **"Proved" names the model, the statement and the assumptions,** every time it is written.
 - **The prover is in `prover/`,** with its own suite (`prover/test_prooc.py`, about ten minutes): run it when the prover changes. It came from oopc's branch `explore/proof-compiler` at 7cb1eee on 2026-11-19, and is changed here now. This is its home: gosh carries a copy in `tools/prover/` (taken at 0744065), and takes a change from here once this check, which runs gosh's proofs by this prover, passes.

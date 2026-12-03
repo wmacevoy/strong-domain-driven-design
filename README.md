@@ -9,7 +9,7 @@ This project is the approach: how to write code so that it is easy to reason abo
 and the prover that holds it. gosh is the program it learns from.
 
 "Domain" here means a Claim-Boundary Domain: a small precise vocabulary, a boundary, and claims in that
-vocabulary about that boundary. A strong domain is one whose claims are proved. (Until 2026-12-03 this
+vocabulary about that boundary. A strong domain is one whose claims, and what it owes, are proved. (Until 2026-12-03 this
 project was named strong-domain-driven-design.)
 
 Here, a domain is a C++ class whose state is all `private`. For each domain, a proof checked by
@@ -49,7 +49,7 @@ The environment: the hardware, the kernel and drivers, the loader and runtime, e
 linked, the program's own unproved code, the tools that built it, and anyone with the rights to
 **change or view** the program or its memory, before or while it runs. Change voids a proof; view
 was never in it. And the method's own: the generator reads the C++ rightly (tested by comparison,
-not proved); `proofs.py` reads a proof file rightly (run at small bounds, not proved); the invariant
+not proved); `claims.py` reads a claims file rightly (run at small bounds, not proved); the invariant
 says enough (a few lines of the C++, for a person to read); Lean's kernel, library and three
 standard axioms. Input through the program's interfaces is not assumed: the proofs cover every input.
 

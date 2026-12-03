@@ -2,7 +2,7 @@
 
 **Where this stands (2026-11-21):** the statements of lesson 8 are generated, and Lean accepts
 them as statements. Nobody has proved them yet. `course/prove.sh MergeSort` stops at the first
-missing proof, `claims/MergeSortClaims.lean`. This lesson is the plan. The proof is yours.
+missing proof, `proofs/MergeSortProof.lean`. This lesson is the plan. The proof is yours.
 
 Do it in two parts, in this order. The first is a few hundred lines of Lean, most of them like the
 bottle's. The second is the real work: lesson 7's arguments, written so a machine can check them.
@@ -29,7 +29,7 @@ def merge.loop1 (fuel : Nat) (left : Nat) (me : MergeSort) (lo mid hi i j k : Bi
 ## The pattern: one lemma per loop
 
 Every loop proof here has the same shape. It is the one that proves gosh's `CounterWindow`
-(`../gosh/src/strong/meetup/CounterWindow.claims.lean`, `loop1_done`):
+(`../gosh/src/strong/meetup/CounterWindow.proof.lean`, `loop1_done`):
 
 ```lean
 theorem merge_loop1_done (left : Nat) (me : MergeSort) (lo mid hi i j k : BitVec 64)
@@ -78,7 +78,7 @@ and commits no memory error, for every input. That is worth having by itself.
 
 ## Part 2: sorted, and nothing lost
 
-This is `MergeSortProof.Owed`, the proof file's statement. It needs all four lines of lesson 7's
+This is `MergeSortClaims.Owed`, the claims file's statement. It needs all four lines of lesson 7's
 invariants, written as Lean definitions over the arrays:
 
 ```lean

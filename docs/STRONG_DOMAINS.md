@@ -155,7 +155,7 @@ judged.
 - **SHAPE-C** What is owed is derived from the code, and from nothing else; a proof is a hint,
   audited. Force: whoever writes proofs (an agent, at a pace nobody reads) is not trusted. Refuses:
   a model written by hand; a statement the proof's author could change; "proved" because of who
-  said so. Judged by the audit, and by the claims made to cheat that it is seen to refuse.
+  said so. Judged by the audit, and by the proofs made to cheat that it is seen to refuse.
 - **SHAPE-D** What a domain expects of its caller is a type first, a contract second, and never a
   test. Strong code calls what says `pre(...)`, and each call is proved. Weak code comes in only
   through names ending `_checked`, and every such place is printed by the check. Force: ___ is sent
@@ -187,7 +187,7 @@ Every claim about the program is held one of three ways. The work is moving clai
 | Held by | What it is | What it can hold | In gosh |
 | ------- | ---------- | ---------------- | ------- |
 | **Design** | A type, a place, or a lint rule that makes the claim impossible to break, or unnecessary to say | Things true of the whole program, by its form | `private`; a `bounded` number; a `Datagram` in place of a pointer and a length; a head that keeps positions, not pointers |
-| **Proof** | A statement derived from the code, shown for every input, audited | What one class does: no memory error, every loop ends, the invariant holds, and what a proof file says | the six domains; `StunAnswer.proof.cpp`, `MeetupHeader.proof.cpp` |
+| **Proof** | A statement derived from the code, shown for every input, audited | What one class does: no memory error, every loop ends, the invariant holds, and what a claims file says | the six domains; `StunAnswer.claims.cpp`, `MeetupHeader.claims.cpp` |
 | **Test** | A run, on the inputs tried | Only what nothing else can reach yet, and whether the other two instruments work | weak code and its fuzzers; speed; the generator's reading, compared with the running C++; the red cases |
 
 Prefer them in that order. A claim held by design costs every later proof nothing. A proof costs
@@ -199,15 +199,15 @@ once per class. A test is paid for on every change and still says nothing of the
 and what makes reasoning about proving this cleaner" *(owner, 2026-11-19)*. In practice it is a
 loop, and the proof is the part that pushes back:
 
-1. Say the worry as a statement over every input. A proof file is the form: C++ that compiles and
-   could never be run (`for ( auto& b : every_bytes() )`), with `PROVE( ... )` where a test would
+1. Say the worry as a statement over every input. A claims file is the form: C++ that compiles and
+   could never be run (`for ( auto& b : every_bytes() )`), with `HOLDS( ... )` where a test would
    assert.
 2. Try to prove it.
 3. What blocks the proof is a finding about the design, not about the prover. Reshape the code
    until the statement is easy: move the foreign thing to an edge, make a number a type, split a
    method, keep positions instead of pointers.
 4. Prove it, then break the code on purpose and watch the proof fail.
-5. Whatever is still only tested, say so, at the head of the proof file and on the map.
+5. Whatever is still only tested, say so, at the head of the claims file and on the map.
 
 Four times this happened here, each in `FINDINGS.md`:
 
@@ -225,7 +225,7 @@ Four times this happened here, each in `FINDINGS.md`:
 **What a test is still for:** weak code, until it is made strong; the system; speed; and the
 instruments themselves. The generator's reading of C++ is not proved, so it is compared with the
 compiled class on the same inputs. Every proof is broken and seen to fail; every lint rule is seen
-to refuse; the audit is fed claims made to cheat. A check that has never been seen to say no has
+to refuse; the audit is fed proofs made to cheat. A check that has never been seen to say no has
 not been seen to work (SE1/U3).
 
 ## What a proof rests on: its K4s, and who may change or view
@@ -250,7 +250,7 @@ proof." *(owner, 2026-11-21)*
   does**: a person or process that can write the binary, set its environment (`LD_PRELOAD`), attach
   a debugger, read or write `/proc/<pid>/mem`, or is root;
 - and the method's own: the prover's reading of the C++ (compared with the running class, not
-  proved), `proofs.py`'s reading of a proof file (run at small bounds, not proved), the hand-read
+  proved), `claims.py`'s reading of a claims file (run at small bounds, not proved), the hand-read
   primitives (`subarray.h`, `fixed`, `caller.h`, the byte view), Lean's kernel and three axioms.
 
 Input is not on the list. Bytes that come in through the program's interfaces are what the proofs
@@ -378,7 +378,7 @@ proved without it.
 | Weak code must get in somehow | `_checked` ways in, proved to test before they take | `src/strong/`; every crossing listed |
 | A proof assumed things of its callers | a lint, between the compiler and the proofs | 36 calls changed; 4 globals gone; the session a context |
 | Bytes as a pointer and a length | a window read as the byte view | `subarray`, `Datagram` |
-| "auditable ... by a regular programmer" | proof files: C++ read as statements | a fuzzer's two claims proved |
+| "auditable ... by a regular programmer" | claims files: C++ read as statements | a fuzzer's two claims proved |
 | The prover too big to reason about | itself, taken apart: a reader, a tree, writers | |
 
 What stayed the same through every step, and is the method:
@@ -437,12 +437,12 @@ does not hold, say so.
 
 **Proving**
 
-13. Write the proof file before the proof. It is what a person will read.
-14. In a loop that changes an object the next round sees, end the loop with a `PROVE` of what is
+13. Write the claims file before the proof. It is what a person will read.
+14. In a loop that changes an object the next round sees, end the loop with a `HOLDS` of what is
     carried from round to round.
 15. Never write the model or the statement by hand, and never edit what is generated.
 16. No proof by compiled code. It is shorter, and it can be swapped.
-17. A claims file is a program. Do not check a stranger's outside a sandbox.
+17. A proof file is a program. Do not check a stranger's outside a sandbox.
 
 **When the proof is hard**
 
@@ -453,7 +453,7 @@ does not hold, say so.
 
 **Testing what remains**
 
-21. Call a test a test. Say at the head of a proof file what is still only tested.
+21. Call a test a test. Say at the head of a claims file what is still only tested.
 22. Watch every instrument refuse once: each proof, each lint rule, the audit, the check's start.
 23. Keep a fuzzer until every claim it makes is proved, then say which claims are left to it.
 
@@ -543,7 +543,7 @@ credit, a pod rack and a water tank.
 
 Written after three days of changes, not before any (see below).
 
-1. **A wire format gains a field or a kind.** The strong class, its invariant, and its proof file.
+1. **A wire format gains a field or a kind.** The strong class, its invariant, and its claims file.
    The weak edge changes only where it copies bytes out; the compile-time comparison of the
    numbers said twice fails until both agree. As hoped.
 2. **A new source of bytes** (another socket). A weak edge makes a `Datagram`, and the check's list
@@ -569,7 +569,7 @@ Signs the name is being used without its purpose.
 
 - A class under `src/strong/` whose `invariant()` says nothing its callers rely on.
 - A `_checked` test that a datagram from outside can make fail.
-- A proof file whose `PROVE` restates the method's body.
+- A claims file whose `HOLDS` restates the method's body.
 - A model written by hand "for now".
 - The prover taught a socket struct so the subject need not change.
 - "Proved" with no statement beside it.
@@ -588,7 +588,7 @@ Signs the name is being used without its purpose.
   change is the first that can be tagged against them. `ALTERNATIVES.md` sets this shape beside ten
   other ways to hold a design by proof; it is by the same agent, so it is not that rival.
 - **Not shown:** that any of this is what gosh releases (the branch is not merged); that the
-  generator reads C++ rightly beyond where the comparison reaches; that a proof file is read
+  generator reads C++ rightly beyond where the comparison reaches; that a claims file is read
   rightly (nothing can run one to compare); that the cost of a domain falls as the prover grows
   (it was not measured); that the shape holds for a second subject, a second owner, or a second
   family of agents.

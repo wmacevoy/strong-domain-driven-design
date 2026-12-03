@@ -90,7 +90,7 @@ can break it without a word.
 - *Changes stay local.* Change `merge`, and you prove `merge` again, and what rests on what `merge`
   says. Change the code around a class, and its proofs do not move. The work grows with what
   changed, not with the program.
-- *Reviews read boundaries.* An invariant, the preconditions, a proof file, and the list of places
+- *Reviews read boundaries.* An invariant, the preconditions, a claims file, and the list of places
   unproved code comes in, instead of the whole program.
 
 **The price.** Locality rests on a few things assumed of everything else: that the rest of the

@@ -29,7 +29,7 @@ install`), from the root of this repository. Every command below is run from the
 7. **Loop invariants and termination.** The invariant of `merge`'s loop and of `sort`'s two loops,
    argued by hand; a measure that shrinks, so each loop ends; and the overflow that broke the
    merge sorts of the world in 2006. *(lesson 7)*
-8. **Your claim, as code.** Merge sort's proof file: one loop over every sequence of bytes, and
+8. **Your claim, as code.** Merge sort's claims file: one loop over every sequence of bytes, and
    two lines saying "sorted" and "nothing lost". What the prover makes of it. *(lesson 8)*
 9. **Proving it.** The plan for the Lean proof: a lemma for each loop, from the invariants of
    lesson 7. *(lesson 9: the capstone)*
@@ -42,12 +42,12 @@ install`), from the root of this repository. Every command below is run from the
 |---|---|---|
 | 1 | [Facts: the bottle, tested](01-facts.md) | `bottle/bottle-facts.cpp` |
 | 2 | [What is always true](02-invariants.md) | `bottle/Bottle.hpp`, `bottle/bottle-facts.cpp` |
-| 3 | [A test that cannot be run](03-for-every.md) | `bottle/Bottle.proof.cpp` |
+| 3 | [A test that cannot be run](03-for-every.md) | `bottle/Bottle.claims.cpp` |
 | 4 | [Code shaped to be reasoned about](04-shape.md) | `bottle/Bottle.hpp`, `mergesort/MergeSort.hpp` |
-| 5 | [The proof, and who checks it](05-proving.md) | `bottle/Bottle.claims.lean`, `bottle/Bottle.proof-claims.lean` |
+| 5 | [The proof, and who checks it](05-proving.md) | `bottle/Bottle.proof.lean`, `bottle/Bottle.claims-proof.lean` |
 | 6 | [What "sorted correctly" means](06-sorted.md) | `mergesort/mergesort-facts.cpp` |
 | 7 | [Reasoning about loops](07-loops.md) | `mergesort/MergeSort.hpp` |
-| 8 | [Your claim, as code](08-claim.md) | `mergesort/MergeSort.proof.cpp` |
+| 8 | [Your claim, as code](08-claim.md) | `mergesort/MergeSort.claims.cpp` |
 | 9 | [Proving merge sort](09-proving-merge-sort.md) | the capstone |
 | 10 | [What "proved" means here](10-what-proved-means.md) | |
 
@@ -56,7 +56,7 @@ install`), from the root of this repository. Every command below is run from the
 - **The bottle is proved**, all of it: `course/prove.sh Bottle` prints `PROVED`. Broken (a spill
   taken out, or off by one), it fails.
 - **Merge sort is tested**, and its claim is written: the facts pass, including every input up to
-  three bytes; the prover reads the class and the proof file, and Lean accepts the statements.
+  three bytes; the prover reads the class and the claims file, and Lean accepts the statements.
   **They are not yet proved.** Proving them is the capstone, lesson 9, and nobody has done it yet.
   That is a fair place for a course to stand: the last step is yours.
 
@@ -67,8 +67,8 @@ install`), from the root of this repository. Every command below is run from the
 c++ -std=c++17 -Ivendor/facts course/bottle/bottle-facts.cpp vendor/facts/facts.cpp -o build/bottle-facts && build/bottle-facts
 c++ -std=c++17 -O2 -Ivendor/facts course/mergesort/mergesort-facts.cpp vendor/facts/facts.cpp -o build/mergesort-facts && build/mergesort-facts --facts_timeout=300
 
-# a proof file compiles as the C++ it is (lessons 3 and 8)
-c++ -std=c++17 -fsyntax-only -Iprover/model -Icourse/bottle course/bottle/Bottle.proof.cpp
+# a claims file compiles as the C++ it is (lessons 3 and 8)
+c++ -std=c++17 -fsyntax-only -Iprover/model -Icourse/bottle course/bottle/Bottle.claims.cpp
 
 # the proofs (lessons 5 and 9)
 course/prove.sh Bottle

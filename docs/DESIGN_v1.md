@@ -9,8 +9,8 @@ Written by Claude Fable 5.2 on 2026-11-18 from what exists; reasons nobody state
 
 | Component | Layer | Kind | Contract (one line) | Holds state? |
 | --------- | ----- | ---- | ------------------- | ------------ |
-| `prover/` | 0 | tool | `prover/prove.sh`, with `DOMAIN` a directory: generate what is owed from each model, check and audit its claims, compare the model with the C++; exits non-zero and says which step failed | no |
-| `domains/gosh/` | 1 | *(gone 2026-11-21: gosh's domains stand in gosh, beside each class: `D.from`, `D.claims.lean`, `D.proof.cpp`, `D.proof-claims.lean`, `D.script.py`, run by gosh's `tools/proofs.sh`; this project's check runs them by its own prover)* | was: `from/C`, `claims/CClaims.lean`, `scripts/C.py`, `gen/` | no |
+| `prover/` | 0 | tool | `prover/prove.sh`, with `DOMAIN` a directory: generate what is owed from each model, check and audit its proof, compare the model with the C++; exits non-zero and says which step failed | no |
+| `domains/gosh/` | 1 | *(gone 2026-11-21: gosh's domains stand in gosh, beside each class: `D.from`, `D.proof.lean`, `D.claims.cpp`, `D.claims-proof.lean`, `D.script.py`, run by gosh's `tools/proofs.sh`; this project's check runs them by its own prover)* | was: `from/C`, `proofs/CProof.lean`, `scripts/C.py`, `gen/` | no |
 | `tools/check.sh`, `tools/red-test.py` | 2 | check | refuses to start without the pinned Lean, a Python with libclang, `prover/`, and a gosh that has been built; then, in order: compiles what is proved, lints all of gosh's `src`, proves every domain; breaks each and sees it fail; prints `check: PASS` | no |
 
 A component depends only on lower layers. The check reads the subject's repository, and never
@@ -31,7 +31,7 @@ writes to it: `GOSH` (by default `../gosh`) at the branch `GOSH_REF`, as committ
 ## Essential complexity
 
 - A proof is of a model, and a model is a text: so every "proved" names the text (REQ2/DOM-1, the bundle's hashes).
-- Claims are written by what is not trusted, so they are checked as a compiled object, not read (REQ1/AUD-1).
+- A proof is written by what is not trusted, so it is checked as a compiled object, not read (REQ1/AUD-1).
 - gosh's code and its model are two texts, and can part (REQ1/DOM-2, REQ1/DOM-3).
 - What is not proved must be listed, or "proved" says more than it shows (REQ1/MAP-1, REQ1/SHAPE-4).
 
@@ -50,12 +50,12 @@ None yet. The repository is public (since 2026-12-03), and nothing in gosh depen
 - **The models of gosh are kept here, not in oopc** — REQ1 *Security, law, and ethics* — gosh is
   private and GPL; oopc is public with no licence — source: the agent, 2026-11-17 *(inferred; the
   client has not ruled)*.
-- **The invariant is in the C++; what is owed is one generated statement; the claims are audited
-  compiled** — REQ1/SHAPE-1, REQ1/AUD-1 — a claims file that held the invariant, or was imported by the
+- **The invariant is in the C++; what is owed is one generated statement; the proof is audited
+  compiled** — REQ1/SHAPE-1, REQ1/AUD-1 — a proof file that held the invariant, or was imported by the
   statements, could change what was proved — source: oopc `docs/FINDINGS.md`, 2026-11-18.
 - **A loop's bound is a hint** — REQ1/SHAPE-1 — what is owed says "for some number of rounds there is a
   result", so no statement names a number a person would have to check — source: the same.
-- **Proofs by compiled code are refused** (`native_decide`, `bv_decide`) — REQ1/AUD-1 — a claims
+- **Proofs by compiled code are refused** (`native_decide`, `bv_decide`) — REQ1/AUD-1 — a proof
   file can swap compiled code for its own — cost: two lemmas took 40 lines instead of 2 — source: the same.
 
 - **A domain is read from gosh's own file, where it stands** — REQ1/SHAPE-1, REQ2/DOM-1 — a rewrite

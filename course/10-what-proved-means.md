@@ -7,7 +7,7 @@ every time you say "proved" (`docs/STRONG_DOMAINS.md`, guideline 32).
 
 *This text* (`Bottle.hpp`, by its hash in `build/course/Bottle/build/Bottle.bundle`), read as *this
 model*, meets *these statements* (the generated `Owed` files): no method commits a memory error,
-every loop ends, the invariant always holds, and every `PROVE` of the proof file holds in every
+every loop ends, the invariant always holds, and every `HOLDS` of the claims file holds in every
 round of every loop.
 
 ## What it rests on: the K4s
@@ -37,7 +37,7 @@ interfaces.
 | Assumed | Why it is reasonable | What would show it wrong |
 |---|---|---|
 | **The prover reads the C++ rightly.** | Each method's model is compared with the compiled C++ on 2,001 seeded calls; the prover has its own suite of over 150 cases, each seen failing | A call on which model and C++ disagree: then `prove.sh` fails, saying so |
-| **`proofs.py` reads the proof file rightly.** | It reads a small subset and refuses the rest; and the proof file is also **run at small bounds** before anything is proved (each loop over numbers at its first and last 8 values, over bytes a fixed sample), so a claim that is false when run fails at once (`RAN Bottle ... 8976 PROVEs held`) | A run and a proof that disagree. A run that passes shows only the values it ran. |
+| **`claims.py` reads the claims file rightly.** | It reads a small subset and refuses the rest; and the claims file is also **run at small bounds** before anything is proved (each loop over numbers at its first and last 8 values, over bytes a fixed sample), so a claim that is false when run fails at once (`RAN Bottle ... 8976 HOLDS held`) | A run and a proof that disagree. A run that passes shows only the values it ran. |
 | **The hand-read primitives** (`Bytes.hpp`, and in gosh `subarray.h`) | A few lines each, read by a person; each keeps a pointer | A pointer and a length that do not match |
 | **Lean's kernel and its three standard axioms.** | A small kernel, checked again by `leanchecker` | A bug in Lean's kernel |
 
@@ -65,7 +65,7 @@ the proof's K4s.
 No. Look at what is still only tested:
 
 - the prover's own reading of your code (the comparison of model and C++: a test);
-- `proofs.py`'s reading of your proof file (run at small bounds, which is a test);
+- `claims.py`'s reading of your claims file (run at small bounds, which is a test);
 - everything around the proved class: the code that calls it, reads files, talks to the network.
   gosh proves its parsers of what strangers send, and tests the rest with facts and fuzzers;
 - and the specification itself. A proof shows the code meets `outOfOrder() == 0` and
