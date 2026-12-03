@@ -231,7 +231,7 @@ not been seen to work (SE1/U3).
 ## What a proof rests on: its K4s, and who may change or view
 
 A proof is a statement about a text, and it holds only under falsehoods chosen knowingly: K4s
-([SE1/U4](https://github.com/wmacevoy/software-engineering/blob/v1.7/guide/02-unknowing.md#u4)),
+([SE1/U4](https://github.com/wmacevoy/software-engineering/blob/v1.8/guide/02-unknowing.md#u4)),
 each a place the proof is load-bearing, and each named with what breaks when it comes due. "These
 are the K4's. 'change or view' --- that is a security principle. This belongs in the idea of
 proof." *(owner, 2026-11-21)*

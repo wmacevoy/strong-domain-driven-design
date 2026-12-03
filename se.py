@@ -31,9 +31,9 @@ import urllib.request
 from collections import namedtuple
 from pathlib import Path
 
-RELEASE = "v1.7"
+RELEASE = "v1.8"
 # sha256 of AGENTS.md at RELEASE. `se --self` checks it in the guide's tree; the release commit sets it.
-AGENTS_SHA256 = "b7e05f63f92afa0188c67d6f59354bfc24b831c74ae1e5194811be4f5b226f21"
+AGENTS_SHA256 = "36549d6903dab6bc6a3da07432b1a54764dd61cb65c2788fe42dcf8cc09a07a5"
 GUIDE_REPO = "wmacevoy/software-engineering"
 LOW_DISK_GB = 10        # warn below (invented)
 NO_DISK_GB = 2          # fail below (invented)
@@ -42,7 +42,7 @@ STALE_DAYS = 7          # a queue row in progress this long with no movement is 
 CACHE_STALE_DAYS = 30   # a release check older than this is reported as stale (invented)
 
 Finding = namedtuple("Finding", "name ids state text fix")  # state: pass | warn | none yet | fail
-PASS, WARN, NONE, FAIL = "pass", "warn", "none yet", "fail"
+PASS, WARN, NONE, FAIL, NA = "pass", "warn", "none yet", "fail", "n/a"
 LABEL_RE = re.compile(r"This copy is\s+from\s+\*\*(v\d+\.\d+)\*\*")  # \s+: copies are wrapped at 100 columns, and the label can break across a line
 # A bullet (`- **UI-1** *(since v1)*`) or a table row (`| **UI-1** | *(since v1)* ... |`)
 REQ_ID_RE = re.compile(r"\*\*([A-Z]{2,}-\d+)\*\*\s*(?:\|\s*)?\*\(since v(\d+)\)\*")
@@ -168,17 +168,21 @@ def find_copy(repo):
     return None, None
 
 
+# Where the working set may live, first choice first. dev/docs/ since v1.8: docs/ is what gets published (issue #15).
+WORKING_DIRS = ("dev/docs", "docs", ".")
+
+
 def latest_requirements(repo):
-    """(path, version, {id: since}) for the highest-numbered docs/REQUIREMENTS_vN.md, or (None, 0, {})."""
+    """(path, version, {id: since}) for the highest-numbered REQUIREMENTS_vN.md in WORKING_DIRS, or (None, 0, {})."""
     found = []
-    for d in (Path(repo) / "docs", Path(repo)):
+    for rank, d in enumerate(Path(repo) / name for name in WORKING_DIRS):
         for p in d.glob("REQUIREMENTS_v*.md"):
             m = re.search(r"_v(\d+)\.md$", p.name)
             if m:
-                found.append((int(m.group(1)), p))
+                found.append((int(m.group(1)), -rank, p))
     if not found:
         return None, 0, {}
-    version, path = max(found)
+    version, _, path = max(found)
     ids = {m.group(1): int(m.group(2)) for m in REQ_ID_RE.finditer(read(path))}
     return path, version, ids
 
@@ -371,17 +375,21 @@ def check_hooks(repo):
     return Finding("handoff hook", "SE1/A11", PASS, f"[Claude Code configuration] {names}: configured, not seen to fire", "make it fire once on purpose (SE1/T3)")
 
 
-def guide_command(text, fallback=True):
+def guide_command(text):
     """The check command a repository guide names: the template's "**The full check:**" line, its inline
-    code or the first line of the fenced block after it; failing that, with fallback, the first line that
-    names a check or test with code on it."""
+    code or the first line of the fenced block after it. Nothing else counts: guessing from a line that
+    mentions tests took a workflow path, and later a release tag, for the command (issue #11)."""
     lines = text.splitlines()
     for i, line in enumerate(lines):
         if re.search(r"\*\*The full check:?\*\*", line):
             m = re.search(r"`([^`]+)`", line)
             if m and not m.group(1).startswith("_"):
                 return m.group(1)
+            if re.search(r"none yet", line, re.I):
+                return None
             for j in range(i + 1, min(i + 6, len(lines))):
+                if re.match(r"#|[-*] |\*\*", lines[j]):  # past the labeled paragraph or item
+                    break
                 if lines[j].strip().startswith("```"):
                     for k in range(j + 1, len(lines)):
                         if lines[k].strip().startswith("```"):
@@ -389,13 +397,6 @@ def guide_command(text, fallback=True):
                         if lines[k].strip():
                             return lines[k].strip()
                     break
-    if not fallback:
-        return None
-    for line in lines:
-        if re.search(r"\b(check|test)s?\b", line, re.I) and "`" in line and not line.lstrip().startswith("#"):
-            m = re.search(r"`([^`]+)`", line)
-            if m and not m.group(1).startswith("_"):
-                return m.group(1)
     return None
 
 
@@ -404,18 +405,42 @@ def check_guide(repo):
         text = read(Path(repo) / name)
         if not text:
             continue
-        # A README is prose: on one course repository the fallback took a workflow path from a line that
-        # mentioned tests for the check command. Only a labeled line counts there.
-        cmd = guide_command(text, fallback=(name != "README.md"))
+        cmd = guide_command(text)
         if cmd:
             return Finding("repository guide", "SE1/A2, SE1/W10", PASS, f"{name} names the check: `{cmd}`", ""), cmd
         if re.search(r"none yet", text, re.I):
             return Finding("repository guide", "SE1/A2, SE1/W10", NONE, f"{name} says the check is none yet", "a queue item"), None
         if name != "README.md":
             return Finding("repository guide", "SE1/A2, SE1/W10", NONE, f"{name} names no check command",
-                           "say how to build, run, test, and reset (templates/CONTRIBUTING.md)"), None
+                           "label it \"**The full check:** `command`\", and say how to build, run, and reset (templates/CONTRIBUTING.md)"), None
     return Finding("repository guide", "SE1/A2, SE1/W10", NONE, "no CONTRIBUTING.md or CLAUDE.md",
                    "write one from the guide's template (ADOPT.md step 3)"), None
+
+
+# A file that says a site is built, and the directory it is built from. Pages can also be set to publish a
+# directory with no file to show it, and that is not seen here.
+SITES = (("mkdocs.yml", "docs"), ("docs/conf.py", "docs"), ("docs/_config.yml", "docs"), ("docs/index.html", "docs"),
+         ("docusaurus.config.js", "docs"), ("docusaurus.config.ts", "docs"), ("_config.yml", "."))
+
+
+def jekyll_excludes(text):
+    text = re.sub(r"(?m)(^|[ \t])#.*$", "", text)  # a comment excludes nothing
+    text = re.sub(r"\n[ \t]*(?=\n)", "", text)
+    m = re.search(r"^exclude:[ \t]*(\[.*?\]|(?:\n[ \t]*-.*)+)", text, re.M)
+    return {w.strip("/") for w in re.findall(r"[\w./-]*\w[\w./-]*", m.group(1))} if m else set()
+
+
+def published_by(repo, docs):
+    """The file that says a site is built from the working set's directory, or None."""
+    where = docs.relative_to(Path(repo)).as_posix()
+    for marker, built in SITES:
+        path = Path(repo) / marker
+        if not path.is_file() or built not in (".", where):
+            continue
+        if marker == "_config.yml" and jekyll_excludes(read(path)) & {where, where.split("/")[0]}:
+            continue
+        return marker
+    return None
 
 
 def check_working_set(repo):
@@ -428,10 +453,10 @@ def check_working_set(repo):
         others = [n for n in others if n not in ("QUEUE", "FINDINGS") and not re.match(r"(REQUIREMENTS|DESIGN)_v\d+$", n)]
         if others:
             shown = ", ".join(others[:5]) + (f" and {len(others) - 5} more" if len(others) > 5 else "")
-            return Finding("working set", "SE1/W10", NONE, f"no docs/REQUIREMENTS_vN.md; docs/ holds {shown}, which is not SE1's layout",
+            return Finding("working set", "SE1/W10", NONE, f"no REQUIREMENTS_vN.md in dev/docs/ or docs/; docs/ holds {shown}, which is not SE1's layout",
                            "if the project follows another guide, that guide's checker says whether its set is complete; "
                            "se checks SE1's (REQUIREMENTS_vN, DESIGN_vN, QUEUE, FINDINGS) only")
-        return Finding("working set", "SE1/W10", NONE, "no docs/REQUIREMENTS_vN.md",
+        return Finding("working set", "SE1/W10", NONE, "no REQUIREMENTS_vN.md in dev/docs/ or docs/",
                        "treat each task's text as its requirement, marked (inferred); propose the W12 reconstruction")
     docs = req.parent
     missing = [n for n in ("QUEUE.md", "FINDINGS.md") if not (docs / n).is_file()]
@@ -444,6 +469,10 @@ def check_working_set(repo):
         return Finding("working set", "SE1/W10, SE1/R9", FAIL if sections else NONE,
                        f"REQUIREMENTS_v{version} ({len(ids)} requirements); missing: {what}",
                        "AGENTS.md searches Non-goals and Scope decisions before every task; they must exist, even short")
+    site = published_by(repo, docs)
+    if site:
+        return Finding("working set", "SE1/W10, SE1/U7", WARN, f"{site} builds a site that includes {docs.relative_to(Path(repo)).as_posix()}/, where the working set is",
+                       "move it to dev/docs/, or leave its directory out of the site")
     return Finding("working set", "SE1/W10, SE1/R9", PASS,
                    f"REQUIREMENTS_v{version} ({len(ids)} requirements), DESIGN, QUEUE, FINDINGS; Non-goals and Scope decisions present", "")
 
@@ -580,7 +609,7 @@ def parse_table(text):
 
 def check_queue(repo, today=None):
     today = today or dt.date.today()
-    q = next((p for p in (Path(repo) / "docs" / "QUEUE.md", Path(repo) / "QUEUE.md") if p.is_file()), None)
+    q = next((p for p in (Path(repo) / d / "QUEUE.md" for d in WORKING_DIRS) if p.is_file()), None)
     if not q:
         return Finding("queue", "SE1/W10, SE1/H4", NONE, "no QUEUE.md", "the task description is the queue item (ADOPT.md)")
     rows = [r for r in parse_table(read(q)) if any("status" in k for k in r)]
@@ -634,6 +663,104 @@ def check_ci(repo, check_cmd):
     return Finding("CI", "SE1/O3", FAIL, f"no workflow runs `{missing[0]}`, part of the guide's check", "CI runs the same command the guide names, so one recipe cannot drift")
 
 
+ADOPTION_RE = re.compile(r"\badoption review verdict:\s*(pass|fail)\b.*\bby\s+([^_,]+),?\s+(\d{4}-\d{2}-\d{2})", re.I)
+
+
+def check_adoption(repo):
+    """Whether the owner's verdict on the adoption review is in FINDINGS. Only that the line is there (SE1/F5)."""
+    name, ids = "adoption review", "SE1/W12"
+    req, _, _ = latest_requirements(repo)
+    found = sorted(((m.group(3), m.group(1).lower() == "fail", m.group(2).strip())
+                    for m in ADOPTION_RE.finditer(read(req.parent / "FINDINGS.md") if req else "")),
+                   key=lambda f: f[0])  # stable: on one day, the last line counts
+    if not found:
+        return Finding(name, ids, NONE, "none recorded", "a reviewer who did not migrate interviews the one who did (ADOPT.md step 9)")
+    date, failed, who = found[-1]
+    return Finding(name, ids, WARN if failed else PASS,
+                   f"verdict {'fail' if failed else 'pass'} {date} by {who}; the review's quality is not checked",
+                   "do what the review found, then ask for a new verdict")
+
+
+# ---------------------------------------------------------------- the account's training setting
+
+# On a consumer Claude account, whether code an agent reads may train a model depends on "Help improve our AI
+# models", which no documented command lets a script read. This endpoint is undocumented (issue #10), so anything
+# unexpected reads as unknown, never off. That the provider keeps to the setting is a K4, not tested (SE1/U4).
+SETTINGS_URL = "https://api.anthropic.com/api/oauth/account/settings"
+
+
+def claude_account(env=None):
+    """(kind, detail, token): kind is api-key, none, commercial, consumer, or unknown; a token only for consumer."""
+    env = os.environ if env is None else env
+    if env.get("ANTHROPIC_API_KEY"):
+        return "api-key", "ANTHROPIC_API_KEY is set", None
+    for other in ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "ANTHROPIC_BASE_URL"):
+        if env.get(other):  # then the login file may not be the account this session runs under
+            return "unknown", f"{other} is set, so the login file may not be this session's account", None
+    path = Path(env.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / ".credentials.json"
+    try:
+        oauth = json.loads(path.read_text(encoding="utf-8"))["claudeAiOauth"]
+        plan, token = oauth.get("subscriptionType"), oauth.get("accessToken")
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return "none", f"no readable {path.name} (macOS keeps the login in the Keychain)", None
+    if plan in ("team", "enterprise"):
+        return "commercial", f"plan {plan}", None
+    if plan in ("free", "pro", "max"):
+        return "consumer", f"plan {plan}", token
+    return "unknown", "a plan this does not know", None
+
+
+def no_duplicates(pairs):
+    if len({k for k, _ in pairs}) != len(pairs):
+        raise ValueError("a key given twice")
+    return dict(pairs)
+
+
+def fetch_settings(token, timeout=3, url=SETTINGS_URL):
+    """(status, body or None). Raises nothing, and follows no redirect, which would carry the token elsewhere."""
+    import urllib.error
+    import urllib.request
+
+    class Stay(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, *a, **kw):
+            return None
+    req = urllib.request.Request(url, headers={
+        "Authorization": f"Bearer {token}", "anthropic-beta": "oauth-2025-04-20", "User-Agent": f"se/{RELEASE}"})
+    try:
+        with urllib.request.build_opener(Stay).open(req, timeout=timeout) as r:
+            return r.status, json.loads(r.read().decode("utf-8"), object_pairs_hook=no_duplicates)
+    except urllib.error.HTTPError as e:
+        e.close()
+        return e.code, None
+    except Exception:  # offline, a timeout, a body that is not JSON: all unknown
+        return None, None
+
+
+def check_training(repo, online=True, account=claude_account, fetch=fetch_settings):
+    name, ids, look = "training setting", "SE1/O8", "check it with /privacy-settings"
+    m = re.search(r"\*\*Training setting:?\*\*:?[ \t]*`?(off|any)\b", read(Path(repo) / "CONTRIBUTING.md"), re.I)
+    required = m.group(1).lower() if m else None
+    if not online:
+        return Finding(name, ids, NONE, "not read: offline", look)
+    kind, detail, token = account()
+    if kind in ("api-key", "commercial"):
+        return Finding(name, ids, NA, f"{detail}: the consumer setting does not apply", "")
+    if kind != "consumer" or not token:
+        return Finding(name, ids, WARN, f"unknown: {detail}", look)
+    status, body = fetch(token)
+    value = body.get("grove_enabled") if status == 200 and isinstance(body, dict) else None
+    if value is not True and value is not False:
+        why = "no answer" if not status else f"HTTP {status}" if status != 200 else "an answer this does not understand"
+        return Finding(name, ids, WARN, f"unknown: {why} from the account settings", look)
+    day = re.match(r"\d{4}-\d{2}-\d{2}", str(body.get("grove_updated_at") or ""))
+    text = f"{'on' if value else 'off'} since {day.group(0) if day else 'a date not given'}, read from the account"
+    if not value or required == "any":
+        return Finding(name, ids, PASS, text, "")
+    return Finding(name, ids, FAIL if required == "off" else WARN,
+                   text + (": CONTRIBUTING.md says off" if required else ": what a session sends may train a model"),
+                   "turn it off with /privacy-settings, or write the decision in CONTRIBUTING.md")
+
+
 def doctor(repo, online=True, cache_dir=None, fetch=default_fetch, today=None):
     repo = Path(repo).resolve()
     rel = release_check(online=online, cache_dir=cache_dir, fetch=fetch)
@@ -652,6 +779,8 @@ def doctor(repo, online=True, cache_dir=None, fetch=default_fetch, today=None):
     out.append(check_queue(repo, today))
     out.append(check_commits(repo))
     out.append(check_ci(repo, cmd))
+    out.append(check_adoption(repo))
+    out.append(check_training(repo, online))
     return out
 
 
@@ -835,16 +964,19 @@ def torn_state(repo, today=None):
     return out
 
 
-def post(repo, hook_input=None, env=None, power=default_power, disk=default_disk, transcript=None, today=None, now=None, sleep=time.sleep, platform=sys.platform):
+def post(repo, hook_input=None, env=None, power=default_power, disk=default_disk, transcript=None, today=None, now=None, sleep=time.sleep, platform=sys.platform, training=None):
     """Lines of the self test, and the verdict ('fragile'|'robust')."""
     env = os.environ if env is None else env
     hook_input = hook_input or {}
     repo = Path(repo).resolve()
-    lines, reasons, fragile, refuse = [], [], False, []
+    lines, reasons, causes, refuse = [], [], [], []  # causes: the reasons that make the session fragile
+    sleeps = compacted = False
     claude = bool(env.get("CLAUDECODE"))
     runner = "Claude Code" if claude else "a runner that is not Claude Code (not inspected)"
     # Zellij sets ZELLIJ to "0", so this asks whether it is set, not whether it reads true.
-    mux = next((name for var, name in (("TMUX", "tmux"), ("STY", "screen"), ("ZELLIJ", "Zellij")) if env.get(var)), None)
+    # shpool keeps only the shell, with no panes or windows, and names its session in SHPOOL_SESSION_NAME.
+    mux = next((name for var, name in (("TMUX", "tmux"), ("STY", "screen"), ("ZELLIJ", "Zellij"),
+                                       ("SHPOOL_SESSION_NAME", "shpool")) if env.get(var)), None)
     ssh = bool(env.get("SSH_CONNECTION") or env.get("SSH_TTY"))
     container = Path("/.dockerenv").exists() or bool(env.get("CI")) or bool(env.get("GITHUB_ACTIONS")) \
         or "docker" in read("/proc/1/cgroup") or "containerd" in read("/proc/1/cgroup")
@@ -853,21 +985,17 @@ def post(repo, hook_input=None, env=None, power=default_power, disk=default_disk
     if container:
         reasons.append("container or CI: robust, and no human to ask")
     elif ssh and not mux:
-        fragile = True
-        reasons.append("over SSH with no tmux, screen, or Zellij: a dropped connection likely ends this session (inferred from the terminal, not from the runner)")
+        causes.append("over SSH with no tmux, screen, Zellij, or shpool: a dropped connection likely ends this session (inferred from the terminal, not from the runner)")
     elif not mux:
-        fragile = True
-        reasons.append("a local terminal with no tmux, screen, or Zellij: a closed lid or a crash likely ends this session (inferred from the terminal, not from the runner)")
+        causes.append("a local terminal with no tmux, screen, Zellij, or shpool: a closed lid or a crash likely ends this session (inferred from the terminal, not from the runner)")
     else:
         reasons.append(f"under a multiplexer ({mux}): terminal processes survive a dropped connection or a closed window; what the runner itself keeps is not inspected")
     src, pct, prevented = power()
     if src == "battery":
-        fragile = True
-        reasons.append(f"a laptop on battery ({pct}%)")
+        causes.append(f"a laptop on battery ({pct}%)")
     elif src == "ac" and pct is not None:
-        reasons.append(f"a laptop on AC power ({pct}%){'; sleep not inspected' if prevented is None else '; sleep prevented' if prevented else '; sleep not prevented'}")
-        if not prevented:
-            fragile = True
+        sleeps = not prevented
+        (causes if sleeps else reasons).append(f"a laptop on AC power ({pct}%){'; sleep not inspected' if prevented is None else '; sleep prevented' if prevented else '; sleep not prevented'}")
     if claude:
         reasons.append(f"Claude Code {entry or ''}{', attended' if attended == '1' else ', unattended' if attended == '0' else ''}".rstrip())
     else:
@@ -886,21 +1014,23 @@ def post(repo, hook_input=None, env=None, power=default_power, disk=default_disk
             sleep(0.2)
             comps, ctx = read_transcript(t)
     if source == "compact" and not recorded:
-        fragile = True
+        compacted = True
+        causes.append("compacted just now")
         lines.append(f"YOU WERE COMPACTED just now. The transcript has not recorded it yet, so its size is not known here "
                      f"({len(comps)} earlier on record). Everything above this line is recalled, not observed; the source "
                      "wins (SE1/A11).")
         lines += mission_and_shape(repo)
     elif source == "compact" or (comps and source != "startup"):
         pre, post_, trig, _ = comps[-1] if comps else (None, None, None, None)
-        fragile = True
+        compacted = True
         if own or source == "compact":
             lines.append(f"YOU WERE COMPACTED: {len(comps)} time(s) this session; the last ({trig}) replaced "
                          f"{pre or '?'} tokens with {post_ or '?'}. Everything above this line is recalled, not "
                          "observed; the source wins (SE1/A11).")
             lines += mission_and_shape(repo)
+            causes.append("compacted this session")
         else:
-            reasons.append(f"the newest transcript for this repository records {len(comps)} compaction(s), the last "
+            causes.append(f"the newest transcript for this repository records {len(comps)} compaction(s), the last "
                            f"({trig}) replacing {pre or '?'} tokens with {post_ or '?'}; if that is your session, your "
                            "summary is recalled, not observed (SE1/A11)")
     elif ctx:
@@ -908,11 +1038,9 @@ def post(repo, hook_input=None, env=None, power=default_power, disk=default_disk
                        + ("; an hour idle at 200k+ compacts it" if ctx >= 150_000 and attended != "0" else ""))
     free, total = disk(repo)
     if free < NO_DISK_GB:
-        fragile = True
         refuse.append(f"disk: {free:.1f} GB free of {total:.0f}; a write can fail now")
     elif free < LOW_DISK_GB:
-        fragile = True
-        reasons.append(f"disk low: {free:.1f} GB free of {total:.0f}")
+        causes.append(f"disk low: {free:.1f} GB free of {total:.0f}")
     else:
         reasons.append(f"disk {free:.0f} GB free of {total:.0f}")
     claude_dir = Path.home() / ".claude" / "projects"
@@ -920,14 +1048,20 @@ def post(repo, hook_input=None, env=None, power=default_power, disk=default_disk
         size = tree_bytes(claude_dir)
         if size is not None:
             reasons.append(f"transcripts in ~/.claude/projects: {size / 1e9:.1f} GB, and growing")
+    if claude and training:
+        row = training(repo)
+        if row.state != NA:
+            reasons.append(f"{row.name}: {row.text}")
     torn = torn_state(repo, today)
-    if torn:
-        fragile = True
-        reasons.append("torn state already here: " + "; ".join(torn))
+    fragile = bool(causes or refuse)
     verdict = "refused" if refuse else ("fragile" if fragile else "robust")
-    lines.append(f"se --post · {dt.datetime.now():%Y-%m-%d %H:%M} · {repo.name} · session: {verdict.upper()}")
+    lines.append(f"se --post · {dt.datetime.now():%Y-%m-%d %H:%M} · {repo.name} · session: {verdict.upper()}"
+                 + (" · repository: TORN" if torn else ""))
     for r in refuse:
         lines.append(f"  - REFUSED, a missing precondition (SE1/T2): {r}. Free space before doing anything that writes.")
+    lines += [f"  ! {c}" for c in causes]  # what made the session fragile
+    if torn:
+        lines.append("  ! torn state already here: " + "; ".join(torn))
     lines += [f"  - {r}" for r in reasons]
     if fragile:
         lines.append("rules for this session (SE1/U7, SE1/W11, SE1/A11): assume it will be cut, and leave the repository fine "
@@ -945,14 +1079,19 @@ def post(repo, hook_input=None, env=None, power=default_power, disk=default_disk
         awake = stay_awake(platform) if src != "none" and not prevented else None
         if awake:
             lessen.append(awake)
-        if not container:
+        if not container and not ssh and (not mux or src == "battery" or sleeps):
             lessen.append("a remote host where the session survives this machine")
         if free < LOW_DISK_GB:
             lessen.append("free disk space" + ("; transcripts under ~/.claude/projects are the usual growth" if claude else ""))
-        if claude:
+        if claude and compacted:
             lessen.append("for a long session, `idleCompaction: false` (Claude Code; cost: the next message after an hour reprocesses the whole context)")
-        lines.append("to lessen it, once, for the human: " + "; ".join(lessen) + ".")
-    else:
+        if lessen:
+            lines.append("to lessen it, once, for the human: " + "; ".join(lessen) + ".")
+    if torn:
+        lines.append("rules for the torn work (SE1/U7): treat it as unfinished until shown otherwise; finish it, or, if you may "
+                     "commit, commit it or stash it with a message that says it is torn; if you may not, say in your report "
+                     "what is torn. The session is not in danger because of it.")
+    if not fragile and not torn:
         lines.append("ordinary rules apply; the hand-off checklist still does.")
     return lines, verdict
 
@@ -1024,12 +1163,13 @@ def python_kind():
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="se", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--doctor", action="store_true", help="check the repository (the default)")
-    ap.add_argument("--post", action="store_true", help="the session's power-on self test")
+    ap.add_argument("--post", action="store_true", help="the session's power-on self test: FRAGILE means the session may be cut or its memory is a summary, TORN means "
+                    "the repository holds unfinished work; each cause is marked !, and its remedy follows")
     ap.add_argument("--hook", action="store_true", help="print the SessionStart entry for --post")
     ap.add_argument("--write", action="store_true", help="with --hook: merge it into .claude/settings.json")
     ap.add_argument("--self", dest="self_", action="store_true", help="in the guide's checkout: the embedded hash is current")
     ap.add_argument("--repo", default=".", help="the repository to check (default: here)")
-    ap.add_argument("--offline", action="store_true", help="do not try the network for the release check")
+    ap.add_argument("--offline", action="store_true", help="make no network call: the release check and the training setting are not read")
     ap.add_argument("--json", action="store_true", help="machine-readable output")
     ap.add_argument("--version", action="store_true")
     a = ap.parse_args(argv)
@@ -1057,7 +1197,7 @@ def main(argv=None):
                 hook_input = json.loads(sys.stdin.read() or "{}")
             except ValueError:
                 hook_input = {}
-        lines, verdict = post(repo, hook_input)
+        lines, verdict = post(repo, hook_input, training=None if a.offline else check_training)
         if a.json:
             print(json.dumps({"verdict": verdict, "lines": lines}))
         else:
@@ -1073,6 +1213,7 @@ def main(argv=None):
             print(f"[{f.state:>8}] {f.name:<20} ({f.ids})  {f.text}{fix}")
         bad = sum(1 for f in findings if f.state == FAIL)
         print(f"{len(findings)} checks, {bad} failed" + ("" if bad else "; none yet is a true answer"))
+        print("these rows check form; none checks that the working set is true (ADOPT.md step 9)")
     return 1 if any(f.state == FAIL for f in findings) else 0
 
 

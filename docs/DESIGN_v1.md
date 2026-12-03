@@ -2,7 +2,7 @@
 
 How we intend to satisfy the requirements, and what we rejected. Every mechanism here should be
 replaceable without renegotiating a requirement
-([SE1/R5](https://github.com/wmacevoy/software-engineering/blob/v1.7/guide/04-requirements.md#r5)).
+([SE1/R5](https://github.com/wmacevoy/software-engineering/blob/v1.8/guide/04-requirements.md#r5)).
 Written by Claude Fable 5.2 on 2026-11-18 from what exists; reasons nobody stated are *(inferred)*.
 
 ## Components and the dependency rule
