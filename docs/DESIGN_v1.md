@@ -37,7 +37,7 @@ writes to it: `GOSH` (by default `../gosh`) at the branch `GOSH_REF`, as committ
 
 ## One-way doors
 
-None yet. The repository is private, and nothing in gosh depends on this.
+None yet. The repository is public (since 2026-12-03), and nothing in gosh depends on this.
 
 ## Decisions
 
