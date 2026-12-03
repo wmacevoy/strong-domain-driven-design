@@ -8,7 +8,7 @@ proved with (gosh: `tools/proofs.sh`, at `tools/prover.commit`). The names were 
 
 | File | What it is | Held by |
 | --- | --- | --- |
-| `bounded.h` | `bounded<a, b, type>`: a number from a to b as a type, made by a proved class, which owes the bounds; `bounded_checked<a, b, type>`: the same, made by anyone, tested when it is made | **proved** here, once for every type and bounds: `from/bounded_of`, `from/bounded_checked_of`, `claims/`, and the red cases in `test_prooc.py`. A class that takes one rests on that proof (gosh's `CounterWindow`) |
+| `bounded.h` | `bounded<a, b, type>`: a number from a to b as a type, made by a proved class, which owes the bounds; `bounded_checked<a, b, type>`: the same, made by anyone, tested when it is made | **proved** here, once for every type and bounds: `from/bounded_of`, `from/bounded_checked_of`, `proofs/`, and the red cases in `test_prooc.py`. A class that takes one rests on that proof (gosh's `CounterWindow`) |
 | `caller.h` | who called a way in, and the end of the process when what it tests is not so | read by a person: it writes to standard error and ends the process |
 | `subarray.h` | a window on elements one after another (`subarray`), and one whose length is its type (`fixed`) | read by a person, and by the lint: each keeps a pointer, which no proved class may |
 
