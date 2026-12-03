@@ -1,6 +1,6 @@
 # strong-domain-driven-design
 
-*Private. Started 2026-11-18.*
+*Public. Started 2026-11-18.*
 
 "the goal is to learn from proving the boundaries of gosh, which might change its shape."
 *(the owner, 2026-11-18; `docs/REQUIREMENTS_v2.md`, a draft)*
