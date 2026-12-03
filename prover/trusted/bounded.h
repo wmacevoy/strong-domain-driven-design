@@ -8,7 +8,7 @@
  * a number is what expects something, of whoever makes it: pre( a <= raw && raw <= b ). After that
  * every use has, for nothing, that the number is within the bounds.
  *
- * "Expects" is C++26's contract. It is proved, not tested (prover/claims/bounded_ofClaims.lean):
+ * "Expects" is C++26's contract. It is proved, not tested (prover/proofs/bounded_ofProof.lean):
  * of this class once, for every type whose values compare by <= and every a and b; and of each
  * class that makes one, that it gives the constructor what it expects. A compiler that knows
  * contracts (g++ 16, -fcontracts) tests it too, and ends the program if it is not so; for any
