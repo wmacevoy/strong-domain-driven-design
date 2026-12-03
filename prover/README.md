@@ -592,7 +592,7 @@ handed, not as a statement, since what it gives would be kept nowhere.
 
 **Not yet:** arithmetic in a condition; a method's result kept
 in a variable; a class with floats
-(`sample/bottle/bottle.proof.cpp` is such a file, compiled and not proved: queue item 20).
+(`sample/bottle/bottle.claims.cpp` is such a file, compiled and not proved: queue item 20).
 
 ## Another program's classes, read where they stand
 
