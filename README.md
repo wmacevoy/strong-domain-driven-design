@@ -1,4 +1,4 @@
-# strong-domain-driven-design
+# strong-domains
 
 *Public. Started 2026-11-18.*
 
@@ -8,7 +8,11 @@
 This project is the approach: how to write code so that it is easy to reason about and prove,
 and the prover that holds it. gosh is the program it learns from.
 
-A domain is a C++ class whose state is all `private`. For each domain, a proof checked by
+"Domain" here means a Claim-Boundary Domain: a small precise vocabulary, a boundary, and claims in that
+vocabulary about that boundary. A strong domain is one whose claims are proved. (Until 2026-12-03 this
+project was named strong-domain-driven-design.)
+
+Here, a domain is a C++ class whose state is all `private`. For each domain, a proof checked by
 [Lean 4](https://lean-lang.org) shows that no method commits a memory error, every loop ends,
 and the class's own `invariant()`, if it has one, is always true. What must be proven is derived
 from the program's own text by the generator in `prover/`; the proofs are hints: anyone may write
