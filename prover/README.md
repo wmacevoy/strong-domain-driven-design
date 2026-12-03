@@ -24,8 +24,8 @@ LEAN=/path/to/lean pixi run python prover/test_prooc.py                # 49 refu
 | `Prooc.lean` | the primitives a model touches memory by, and how a loop says what happened; written by hand, once |
 | `gen/CModel.lean` | generated: each method as a function, or `none` for a memory error; and the invariant, from `invariant()` |
 | `gen/COwed.lean` | generated: **what is owed**, one statement, `C.Owed`. It imports the model and nothing written by hand |
-| `claims/CClaims.lean` | by hand (or an agent): the proofs, ending in `C.Claims.owed`, a proof of `C.Owed`. Trusted for nothing |
-| `Audit.lean` | written by hand, once: what is asked of a compiled claims file before it counts |
+| `proofs/CProof.lean` | by hand (or an agent): the proof, ending in `C.Proof.owed`, a proof of `C.Owed`. Trusted for nothing |
+| `Audit.lean` | written by hand, once: what is asked of a compiled proof file before it counts |
 | `gen/CDiff.lean`, `gen/C_diff.cpp`, `gen/C.script` | generated: the model and the C++ run on the same seeded calls |
 | `scripts/C.py` | by hand, if the seeded calls would not reach far: more calls for the comparison |
 | `build/C.bundle` | the product: hashes of the texts, Lean's version, what the audit found, and the axioms the proof rests on |
@@ -45,7 +45,7 @@ prover ... it will get too big to reason about too"). One boundary matters more 
 | `owed.py` | the tree, as what must be proved | no | no |
 | `compare.py` | the tree, as the two programs and the script that compare model and C++ | no | no |
 | `subject.py` | a class where it stands in another program: its text, and `pre(...)` at the head of the body | yes | yes |
-| `proofs_reader.py`, `proofs.py` | a proof file read into the tree; and what is owed of it | the reader | the reader |
+| `claims_reader.py`, `claims.py` | a claims file read into the tree; and what is owed of it | the reader | the reader |
 | `lint.py`, `rules/` | the command, and one file per rule, each with its own state | yes | the rules |
 | `ingress.py` | the rule between proved and unproved code, by words | no | yes |
 | `prooc.py`, `prove.sh`, `judge.sh` | the commands: read then write; the order of the steps; and that nothing written has changed by a byte | | |
@@ -67,14 +67,14 @@ is committed: run it after any change here, then `test_prooc.py`.
    class's own `bool invariant() const`, one `return` of a condition on the fields: a class that
    has none is refused, and one that claims nothing says `return true;`.
 3. **Audits the proof, as something nobody trusts** (`prove.sh`, `Audit.lean`):
-   - what is owed is compiled before the claims are looked at, and the compiled files are compared
-     after, since Lean runs what a claims file says while it checks it;
-   - the claims are never read as text again. Of their compiled form: `C.Claims.owed` is a theorem,
+   - what is owed is compiled before the proof is looked at, and the compiled files are compared
+     after, since Lean runs what a proof file says while it checks it;
+   - the proof is never read as text again. Of its compiled form: `C.Proof.owed` is a theorem,
      of exactly `C.Owed`, the generated one;
    - everything it rests on, followed to the end, uses only `propext`, `Classical.choice` and
-     `Quot.sound`. So no `sorry`, no axiom of the claims' own, and no `native_decide` or
-     `bv_decide`: those trust compiled code, which a claims file can swap for its own;
-   - Lean's kernel checks every declaration of the claims again (`leanchecker`), which finds a
+     `Quot.sound`. So no `sorry`, no axiom of the proof's own, and no `native_decide` or
+     `bv_decide`: those trust compiled code, which a proof file can swap for its own;
+   - Lean's kernel checks every declaration of the proof again (`leanchecker`), which finds a
      proof put in with the kernel switched off.
 4. **Compares the model with the C++.** The proofs are about the model. That the model is the C++
    is tested, not proven: the same calls to both, and after each call the result and whether the
@@ -90,17 +90,17 @@ meaning is the model this generator wrote; for a loop, by induction on its round
 Eighteen ways of being wrong are each refused. It is not part of `prove.sh`; `docs/FINDINGS.md`
 says what it showed and what it did not.
 
-## Claims drafted
+## Proofs drafted
 
-`draft.py C` (prove.sh runs it for a class with no claims file) writes `claims/CClaims.lean` with
+`draft.py C` (prove.sh runs it for a class with no proof file) writes `proofs/CProof.lean` with
 each statement owed tried by one automatic proof: the model's definitions and the primitives
 unfolded, each `if` split, and Lean's `grind`. A statement it does not close is `sorry`, marked
 LEFT, and prove.sh fails saying how many: a person or an agent proves those, and a lighter model
-does well at it, with Lean's errors to go by. Nothing is trusted for this: the draft is a claims
+does well at it, with Lean's errors to go by. Nothing is trusted for this: the draft is a proof
 file like any other, checked by the kernel and audited (2026-11-27: of the 32 statements of
 `Ration`, `Fuse`, `Frame` and `Stamp`, 31 were proved so; the one left, Frame's `carried_safe`, a
 lighter model (Claude Haiku) proved at its first try, given the statement, Lean's check, and what
-it may not use). Then, of fifteen samples with their claims taken away (104 statements, four
+it may not use). Then, of fifteen samples with their proofs taken away (104 statements, four
 counting loops among them), 98 were proved by the draft, loops and all, and the 6 left by six
 lighter-model agents at once, each given one statement's folder (1 to 6 runs of its check each):
 every sample proved with nothing written by hand.
@@ -134,7 +134,7 @@ does not hold: a step proved automatically may still be hard for a person to rea
 
 ## What is trusted
 
-Chosen on purpose (SE1/U4), and all of it outside the claims:
+Chosen on purpose (SE1/U4), and all of it outside the proof:
 
 - **The compiler and the machine are correct.**
 - **The class is called correctly:** a `Bytes` it is given is what it says, that many bytes that
@@ -166,8 +166,8 @@ Chosen on purpose (SE1/U4), and all of it outside the claims:
   named one was made from is not changed, and lists each one made by code that is not proved.
   The comparison runs a copy of the class written in `prooc.py`.
 - `Prooc.lean` and `Audit.lean`, written by hand, once; Lean's kernel and its library; the three axioms.
-- **Lean runs a claims file's commands while it checks it.** `prove.sh` finds a claims file that
-  writes over what it is checked against, and no more than that: claims from a stranger are checked
+- **Lean runs a proof file's commands while it checks it.** `prove.sh` finds a proof file that
+  writes over what it is checked against, and no more than that: a proof from a stranger is checked
   in a sandbox.
 
 ## The subset
@@ -183,7 +183,7 @@ constructor, in its initializer list or its body.
 **A loop** becomes two functions: one round, and rounds until done, which gives `none` if a stated
 number of rounds is not enough; with enough, it is the C++'s run. What is owed says that for some
 number there is a result that keeps the invariant: so the C++ ends, and commits no memory error.
-How many are enough is a hint in the claims, and nothing owed names it.
+How many are enough is a hint in the proof, and nothing owed names it.
 
 **What C++ leaves undefined is `none`**, as a read outside an array is, and "commits no memory
 error" in what is owed includes it: a shift by an amount that is not a literal, at the width or
@@ -224,8 +224,8 @@ numbers, as statements of their own. It is never copied, assigned or handed on, 
 by its own methods alone. The invariant is then each part's own and, after it, the class's
 condition; one that calls a part's method is that the condition has a value and it is true. So
 what is owed of the class is owed of every state whose parts keep their own invariants, and
-keeping them is owed again here: the claims show it from each part's proof (they may import
-`UClaims`, which the audit holds fixed with the class's own files). Each part is still proved
+keeping them is owed again here: the proof shows it from each part's proof (it may import
+`UProof`, which the audit holds fixed with the class's own files). Each part is still proved
 alone: if a part says more than is so, the part is proved and the class that has it is not
 (`sample/has/`: a `Station` has-a `Water` and a `Tray`, and keeps the rules that span them: a
 shot only where the tank has the water and the tray the room, and the tray holds the drips of the
@@ -298,7 +298,7 @@ array of that value, owed within it as a copy from the class's own array is.
 **A class proved once is not proved again** (since 2026-11-29: "development that checks n domains
 for the n+1 domain is O(n^2) and it shows"). `prove.sh` keeps, beside what it builds, each class's
 key: a hash of everything its proof rests on (the Lean that checks it, the prover's own files, what
-was generated of the class from its text that run, its claims, proof file, script and `from/`
+was generated of the class from its text that run, its proof, claims file, script and `from/`
 lines, and the keys of the classes it uses). A class whose key is as when it was last proved is
 said PROVED, as when last proved, and Lean is not run for it; any input changed is a new key, and
 it is proved as ever. Its text is still read each time (that is what the key is of). A failed proof
@@ -532,59 +532,61 @@ class named as something of Lean's own (`Sum`, `List`) does not compile there, a
 What is proved of a class was said only in `gen/COwed.lean`, which a person must read in Lean. "it
 shoud look like C++ code but would be impossible to actually run ... this is how invariants should
 be shown as auditable by humans"; "the goal is an auditable proof by a regular programmer" (the
-client, 2026-11-19). So `proofs/Gauge.proof.cpp` says what is claimed of `Gauge` as the test one
+client, 2026-11-19). So `claims/Gauge.claims.cpp` says what is claimed of `Gauge` as the test one
 would write if a machine could run it:
 
-    PROOF( a_gauge_is_never_above_its_limit )
+    CLAIM( a_gauge_is_never_above_its_limit )
     {
       Gauge gauge;
       for ( uint32_t limit : all<uint32_t>() ) {
         gauge.setLimit( limit );
-        PROVE( gauge.getLimit() == limit );
+        HOLDS( gauge.getLimit() == limit );
 
         for ( uint32_t value : all<uint32_t>() ) {
           gauge.set( value );
-          PROVE( gauge.get() <= limit );
-          PROVE( gauge.get() == ( value <= limit ? value : limit ) );
-          PROVE( gauge.getLimit() == limit ); /* (the next round rests on it) */
+          HOLDS( gauge.get() <= limit );
+          HOLDS( gauge.get() == ( value <= limit ? value : limit ) );
+          HOLDS( gauge.getLimit() == limit ); /* (the next round rests on it) */
+
+(`PROOF` and `PROVE` are still read, as aliases of `CLAIM` and `HOLDS`, for one version.)
 
 `model/forall.h` makes that C++: `all<T>()` does step through every value of `T`, so the compiler
 checks every name and type against the class; run, the two loops are 2^64 rounds. `prove.sh`
-compiles it, `proofs.py` makes of it what is owed (`gen/GaugeProofOwed.lean`), and
-`claims/GaugeProofClaims.lean` proves that, audited as any claims are. **To know what is proved of
-Gauge, a programmer reads the proof file, and no Lean.**
+compiles it, `claims.py` makes of it what is owed (`gen/GaugeClaimsOwed.lean`), and
+`proofs/GaugeClaimsProof.lean` proves that, audited as any proof is. **To know what is claimed of
+Gauge, a programmer reads the claims file, and no Lean.**
 
 How a loop is read, which is the one thing to know. A loop over every value cannot be followed
 round by round, so each loop is one statement: from any state the rounds before could leave,
-every `PROVE` in a round holds, and the round leaves such a state. What a round knows of the
-rounds before is the class's invariant, and what the loop's last `PROVE`s say without naming the
-loop's own variable. So what a later round rests on is written as a `PROVE` at the end of the
+every `HOLDS` in a round holds, and the round leaves such a state. What a round knows of the
+rounds before is the class's invariant, and what the loop's last `HOLDS`es say without naming the
+loop's own variable. So what a later round rests on is written as a `HOLDS` at the end of the
 loop (the last line above); take it away, and the loop is not proved (`test_prooc.py` does).
 
-**What is trusted for this, besides what is trusted above:** that `proofs.py` reads the test
-rightly. It is 300 lines, reads a small subset and refuses the rest. Nothing can run a proof file
+**What is trusted for this, besides what is trusted above:** that `claims.py` reads the test
+rightly. It is 300 lines, reads a small subset and refuses the rest. Nothing can run a claims file
 whole, but it can be run small (since 2026-11-21): compiled with `PROOC_RUN`, `model/forall.h` takes
 each loop over whole numbers at its first and last 8 values, and each over bytes at a fixed seeded
-sample, and a false `PROVE` says which and where. `prove.sh` runs it so, with the byte view checked
-and under the sanitizers, after `proofs.py` has read the file (what it does not know is refused, not
+sample, and a false `HOLDS` says which and where. `prove.sh` runs it so, with the byte view checked
+and under the sanitizers, after `claims.py` has read the file (what it does not know is refused, not
 run) and before Lean: a claim that is false when run is not proved, and fails in a second. That sets the reading against a run; it does not prove the reading.
 
-A class read from another program has its proof file in that domain (`proofs/C.proof.cpp`, which
+A class read from another program has its claims file in that domain (`claims/C.claims.cpp`, which
 includes the program's own header). And a loop may be over every sequence of bytes there is,
 `for ( const std::vector<unsigned char>& b : every_bytes() )`, handed on as a window
 (`W( b.data(), b.size() )`): that is what a fuzzer samples, said of all of it. Or over every
-sequence of n bytes, `every_bytes( n )`, the only thing a fixed window of n is made of in a proof
+sequence of n bytes, `every_bytes( n )`, the only thing a fixed window of n is made of in a claims
 file (`W( b.data() )`); each round may rest on the length.
 
 A method may be handed what a const method of the same object gives (`gauge.set( gauge.get() )`),
 and a loop inside another knows the bounds of the one around it (both since 2026-11-19: the
 second had been left out, which made a statement ask more than the file said, never less).
 
-**A proof of a set** (since 2026-11-22). A domain is a set of classes and functions, the simplest
-one of either: "make the prover bend, not the world" (the owner). So a proof file is of the class
+**Claims of a set** (since 2026-11-22). A domain is a set of classes and functions, the simplest
+one of either: "make the prover bend, not the world" (the owner). So a claims file is of the class
 whose file it is and of every domain proved before it in the run: it may make objects of any of
-their classes, each once, and call their functions (`sample/set/`: `proofs/Jar.proof.cpp` makes two
-jars and calls `fits`). Each class and function is still proved alone; the proof file is where
+their classes, each once, and call their functions (`sample/set/`: `claims/Jar.claims.cpp` makes two
+jars and calls `fits`). Each class and function is still proved alone; the claims file is where
 what they do together is claimed. A function is called in a condition or to make what a method is
 handed, not as a statement, since what it gives would be kept nowhere.
 
@@ -616,7 +618,7 @@ defined by another header, or a name the class takes from one, could change that
 and does not have fails to compile, and is refused.
 
 `DOMAIN=/path/to/dir prove.sh C` proves classes listed in another project: `dir/from/C` or
-`dir/model/C.hpp`, with `dir/claims/CClaims.lean` (and `dir/scripts/C.py`), and `gen/` and `build/`
+`dir/model/C.hpp`, with `dir/proofs/CProof.lean` (and `dir/scripts/C.py`), and `gen/` and `build/`
 written there.
 
 The spike's real case is kept that way, outside this repository, because it is written from

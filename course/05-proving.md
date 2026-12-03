@@ -6,7 +6,7 @@ course/prove.sh Bottle
 
 ```
 PROVED Bottle: 10 statements; model and C++ agree on 2001 lines, the invariant among them
-PROVED Bottle, as proofs/Bottle.proof.cpp says it: 6 PROVEs in 2 proofs, every round of every loop
+PROVED Bottle, as claims/Bottle.claims.cpp says it: 6 HOLDS in 2 claims, every round of every loop
 ```
 
 This lesson says what happened in those two lines, in five steps. You write only the last one.
@@ -51,12 +51,12 @@ Read it aloud: *for every bottle `me` and every value, if the invariant holds of
 method", for this method, for every input. A loop method gets "ends" as well: there is some number
 of rounds (`fuel`) after which it has finished.
 
-Your proof file (lesson 3) becomes statements the same way (`gen/BottleProofOwed.lean`), one for
+Your claims file (lesson 3) becomes statements the same way (`gen/BottleClaimsOwed.lean`), one for
 each loop, saying what lesson 3 said a loop means.
 
 ## 3. The proof: what you write
 
-`bottle/Bottle.claims.lean` proves each statement. This one is five lines:
+`bottle/Bottle.proof.lean` proves each statement. This one is five lines:
 
 ```lean
 theorem setMaxVolume_inv : ∀ (me : Bottle) (value : BitVec 32) (me' : Bottle) (r : Unit),
@@ -86,8 +86,8 @@ not?
 
 A proof file is a program, and you might have made a mistake, or cheated. So the prover:
 
-- checks the claims prove **exactly** the generated statements, not some easier ones of your own;
-- **audits** them: no new axioms, no `sorry` (a proof left out), nothing the kernel was told to
+- checks the proof proves **exactly** the generated statements, not some easier ones of your own;
+- **audits** it: no new axioms, no `sorry` (a proof left out), nothing the kernel was told to
   skip. The bottle's proof rests on 1,092 definitions and theorems and three standard axioms
   (`build/course/Bottle/build/Bottle.audit`);
 - asks Lean's **kernel** to check everything again, from scratch (`leanchecker`);
@@ -100,16 +100,16 @@ A proof you have never seen fail has not been seen to work. Put lesson 1's off-b
 `setMaxVolume` (`volume > maxVolume + 1`) and run `course/prove.sh Bottle` again:
 
 ```
-FAIL: Bottle: a proof does not hold (claims/BottleClaims.lean)
+FAIL: Bottle: a proof does not hold (proofs/BottleProof.lean)
 ```
 
 Lean shows the goal: a bottle holding exactly `maxVolume + 1`, which the invariant forbids. The
 facts passed this bug; the proof found the one case that matters. Put the line back.
 
-Then take out the carried `PROVE` of lesson 3. The class still proves, and the proof file does not:
+Then take out the carried `HOLDS` of lesson 3. The class still proves, and the claims do not:
 
 ```
-FAIL: Bottle: a PROVE of proofs/Bottle.proof.cpp is not proved (claims/BottleProofClaims.lean)
+FAIL: Bottle: a HOLDS of claims/Bottle.claims.cpp is not proved (proofs/BottleClaimsProof.lean)
 ```
 
 > Both seen 2026-11-21.
@@ -119,5 +119,5 @@ FAIL: Bottle: a PROVE of proofs/Bottle.proof.cpp is not proved (claims/BottlePro
 1. Add a method `pour( uint32_t more )` that adds to the volume, spilling what does not fit. Watch
    out: `volume + more` can wrap. Write it, run the prover, and read the statement it owes. Prove
    it, starting from `setVolume_inv`.
-2. Write a `PROOF` that pouring `more` and then `setVolume( getVolume() )` changes nothing, and prove it.
+2. Write a `CLAIM` that pouring `more` and then `setVolume( getVolume() )` changes nothing, and prove it.
 3. Delete `bv_omega` from one proof. What goal is left? Say it in English.
