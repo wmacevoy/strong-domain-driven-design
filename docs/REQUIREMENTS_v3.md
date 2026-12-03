@@ -17,9 +17,9 @@ DOM-1 wording"): a program's proofs stand in the program, no longer under `domai
 records an answer the client gave the same day (Scope decisions: Lean in gosh's check and CI), and
 says where the prover's own suite is now (AUD-1). Everything else is v1's, unchanged; v1 is kept.
 
-**A draft.** Written by Claude Fable 5.2 from what the client said on 2026-11-17 and 18, in the
+**Accepted** by the client, 2026-12-03 ("accept v3"). Written by Claude Fable 5.2 from what the client said on 2026-11-17 and 18, in the
 sessions where the spike was made. The client's words are quoted; everything else is the agent's
-reading, and is marked *(inferred)* until the client confirms it. Nothing here is accepted yet.
+reading, and is marked *(inferred)* until the client confirms it. The marks are kept, as where each reading came from.
 
 ## Glossary
 
@@ -230,6 +230,9 @@ boundaries are tested and fuzzed, and none is proved.
 - The subject is gosh alone — the mission names it.
 - Lean 4, one pinned version — the spike used it, and its checker ships with it. *(inferred)*
 - The generator lives in this project, in `prover/` — client, 2026-11-19 ("move the proof project to the strong-domain-driven-design project where you can commit and push as you see fit (private repo)"). Until then it was a subproject, oopc's (client, 2026-11-18).
+
+- **gosh's boundaries may be public here**, the map of what is not proved among them — client, 2026-12-03: "yes,
+  public is ok".
 
 ## Non-goals
 

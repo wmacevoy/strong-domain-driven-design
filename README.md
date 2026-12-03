@@ -3,7 +3,7 @@
 *Public. Started 2026-11-18.*
 
 "the goal is to learn from proving the boundaries of gosh, which might change its shape."
-*(the owner, 2026-11-18; `docs/REQUIREMENTS_v3.md`, a draft)*
+*(the owner, 2026-11-18; `docs/REQUIREMENTS_v3.md`)*
 
 This project is the approach: how to write code so that it is easy to reason about and prove,
 and the prover that holds it. gosh is the program it learns from.
@@ -57,7 +57,7 @@ standard axioms. Input through the program's interfaces is not assumed: the proo
 
 | | |
 |---|---|
-| `docs/` | requirements (a draft), design, queue, findings |
+| `docs/` | requirements, design, queue, findings |
 | `course/` | a course: from facts to proofs, for a junior student, ending at proving a merge sort correct (`course/README.md`) |
 | `docs/STRONG_DOMAINS.md` | the approach: the shape of strong domains, held by design, test and proof; how the prover grows; guidelines (a draft) |
 | strong-coffee | a worked example, apart from gosh: a pod coffee machine in six branches, from unsafe to strong, the last a domain of domains (https://github.com/wmacevoy/strong-coffee) |

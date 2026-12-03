@@ -59,8 +59,9 @@ change that makes a line here untrue updates it in the same change.
 - **gosh's proofs are gosh's** (since 2026-11-21): each stands beside its class under gosh's
   `src/strong`, and gosh's own check runs them. What is learned from them about how to write code
   that is easy to reason about and prove is written here, in `docs/STRONG_DOMAINS.md`.
-- A change in a requirement's meaning is a new version, and only the owner accepts one. The
-  requirements are a draft until he has.
+- A change in a requirement's meaning is a new version, and only the owner accepts one. v3
+  is accepted (2026-12-03).
+- **Training setting:** any — the owner, 2026-12-03
 - Nothing is pushed, and no repository is made on GitHub, until the owner says.
 
 ## What AGENTS.md's words mean here
