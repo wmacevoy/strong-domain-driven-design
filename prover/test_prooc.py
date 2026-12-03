@@ -283,7 +283,7 @@ RED = [
     ("the proof puts in a false proof with the kernel switched off: the kernel, asked again, refuses", "Gauge",
      kernel_off, 1, "Lean's kernel, asked again, does not accept"),
     ("the proof writes over what is owed while it is checked: found", "Gauge",
-     replace("proofs/GaugeProof.lean", "namespace Gauge\n", "#eval (do IO.FS.writeFile \"build/other\" \"\"; IO.FS.rename \"build/other\" \"build/GaugeOwed.olean\" : IO Unit)\nnamespace Gauge\n"), 1, "changed what they are checked against"),
+     replace("proofs/GaugeProof.lean", "namespace Gauge\n", "#eval (do IO.FS.writeFile \"build/other\" \"\"; IO.FS.rename \"build/other\" \"build/GaugeOwed.olean\" : IO Unit)\nnamespace Gauge\n"), 1, "changed what it is checked against"),
     ("as it is: proved", "Zeros", lambda work: None, 0, "PROVED Zeros"),
     ("the C++ loop reads one byte past the view: the proof fails", "Zeros",
      replace("model/Zeros.hpp", "i < data.size()", "i <= data.size()"), 1, "ZerosProof.lean"),
