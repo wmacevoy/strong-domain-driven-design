@@ -419,7 +419,12 @@ if it keeps it. A precondition broken is thus one more thing that cannot happen,
 outside an array, and the blame falls on the caller's proof (`sample/stats/grade.h`). A method that
 anything outside the proved classes calls is still trusted to be called rightly: what is owed of
 it says so, by the `_pre` it is given. A value of another class may be made inside a method, as a
-local, `U name( arguments );`, outside any loop, and handed to a method of this class.
+local, `U name( arguments );`, outside any loop, and handed to a method of this class. It may be
+changed by its own public methods, as statements, handed numbers (`bounds.add( a );`), in the
+body's own statements, not in a loop or in a branch of more than one statement (which becomes a
+function of its own): the local becomes what each call leaves it,
+and what each method expects of its caller is owed there (`sample/local/bounds.h`, since
+2026-12-04: a function that makes a `Bounds`, gives it two numbers, and asks for the greatest).
 
 The library that reads the C++ does not know `pre`. So the generator reads the text with `pre(...)`
 as nothing, finds each condition by its words, and writes it again as the first statement of its
@@ -520,8 +525,7 @@ N bytes are there (gosh: `src/meetup/sealed.h`, where the length has just been f
 
 **Not yet:** a class that uses a template at a signed or a floating type (the template is proved of
 those; the classes that use it are read with unsigned numbers only); arithmetic on a T;
-a precondition that reads an array or calls a method; one of a function or method that
-a class other than its own calls (but for a constructor); a part of a class template, or in one,
+a precondition that reads an array or calls a method; a part of a class template, or in one,
 and a part handed to a method or one of its methods handed a part or a view,
 calls to a function, a reference parameter (so a function cannot
 give back more than one number), a local array, bases and `virtual`, `switch`, `std::string`. A

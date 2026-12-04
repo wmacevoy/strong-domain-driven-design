@@ -295,6 +295,18 @@ class ObjDecl(Node):
     klass: object
     args: list
     ctor: object = field(default=None, kw_only=True)
+    changed: bool = field(default=False, kw_only=True)     # a LocalDo changes it after: `let mut`
+
+
+@dataclass
+class LocalDo(Node):
+    """`x.method( args );`: a public method that is not const, of a local value of another class
+    (`klass`, a ClassT) made by its constructor in this body, as a statement. The local becomes what
+    the method leaves it; what it gives is kept nowhere."""
+    x: str
+    klass: object
+    method: object
+    args: list
 
 
 @dataclass

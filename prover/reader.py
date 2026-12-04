@@ -14,7 +14,7 @@ import cxx
 from clang_edge import where, Unsupported, operator_of
 from cxxtypes import OPTIONS, OWN, READ, USED, BytesT, ClassT, GenT, Int
 from cxx import (Byte, Call, Cmp, Compl, Conv, Count, Div, Elem, Lit, LNot, Logic, Name, NonZero,
-                 OtherCall, Made, FieldDo, Paren, Bin, SignedBin, Shift, Size, Truth, Value,
+                 OtherCall, Made, FieldDo, LocalDo, Paren, Bin, SignedBin, Shift, Size, Truth, Value,
                  Block, Break, CallStmt, Compound, Continue, Decl, ForLoop, Ite, Fill, Memcpy, Memset, ObjDecl, OutCall, OutDo, Ret,
                  Seq, Set, Skip, Step, Sub, Bswap, Gives, Throw, End, ViewDecl, WhileLoop)
 
@@ -195,6 +195,7 @@ class BodyReader:
         self.in_block = 0           # inside a branch the model writes as a function of its own
         self.calls_fuel = False     # it calls a method that has a loop
         self.objects = {n: t for n, t in method.params if isinstance(t, ClassT)} if method else {}
+        self.made = {}          # the locals of a class's type made in this body, by name: their ObjDecl
         self.unread = set()         # locals of the type given back, not read: made to be given back
         self.filled = set()         # locals declared with no value, every byte of which the next statement copies in
         self.outcalls = 0           # calls of a function outside the program read in this method
@@ -365,6 +366,39 @@ class BodyReader:
             refuse(callee, "a part reached through something other than this object")
         f = self.k.field[ref.spelling]
         return f if isinstance(f.type, ClassT) else None
+
+    def local_do(self, c):
+        """LocalDo, if a CALL_EXPR calls a method that is not const of a local value of another class
+        made in this body; else None. The local is changed as a part is, by its own public methods,
+        handed numbers; what each expects of its caller is owed here, as at a part's call."""
+        parts = list(c.get_children())
+        if not parts or parts[0].kind != CK.MEMBER_REF_EXPR:
+            return None
+        base = [unparen(x) for x in parts[0].get_children()]
+        if len(base) != 1 or base[0].kind != CK.DECL_REF_EXPR or base[0].spelling not in self.made:
+            return None
+        ref = parts[0].referenced
+        u = self.objects[base[0].spelling]
+        m = ready_of(u.k).get(ref.spelling) if ref is not None and ref.kind == CK.CXX_METHOD else None
+        if m is None or m.const:
+            return None         # a const one is read as an expression (other_call)
+        if self.in_ctor or self.plain or self.loops or self.in_block:
+            refuse(c, "a call that changes a local value of a class, in a loop, a branch of more than one statement, "
+                      "the constructor, the invariant or a precondition: a local is changed only in the body's own statements")
+        if not m.public or len(parts) - 1 != len(m.params):
+            refuse(c, "a call on a local value of a class that is not to a public method of its class, with every argument")
+        not_checked(c, self.m.name, m.name)
+        given = []
+        for a, (_, t) in zip(parts[1:], m.params):
+            t = u.of(t)
+            if not isinstance(t, Int) or int_of(a.type, a).width != t.width:
+                refuse(a, "an argument that is not the parameter's own type (a local's method is handed numbers)")
+            given.append(self.expr(a))
+        if m.fuel:
+            self.calls_fuel = True
+        named(m.name)
+        self.made[base[0].spelling].changed = True
+        return LocalDo(named(base[0].spelling), u, m, given, place=where(c))
 
     def part_do(self, c):
         """FieldDo, if a CALL_EXPR calls a method that is not const of a part; else None."""
@@ -767,6 +801,8 @@ class BodyReader:
             return CallStmt(self.own_call(c), place=at)
         if k == CK.CALL_EXPR and self.part_do(c) is not None:
             return self.part_do(c)
+        if k == CK.CALL_EXPR and self.local_do(c) is not None:
+            return self.local_do(c)
         if k == CK.NULL_STMT:
             return Skip(place=at)
         if k == CK.DECL_STMT:
@@ -817,6 +853,7 @@ class BodyReader:
                         args.append(self.expr(a))
                     self.objects[v.spelling] = u
                     decls.append(ObjDecl(named(v.spelling), u, args, ctor=by, place=where(v)))
+                    self.made[v.spelling] = decls[-1]
                     continue
                 if len(init) != 1 and v.spelling not in self.filled:
                     refuse(v, "the local '%s' has no first value: it would begin as anything" % v.spelling)

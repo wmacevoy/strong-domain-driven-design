@@ -5,7 +5,7 @@ of Clang and refuses nothing: what it is given was read, and checked, by reader.
 import re
 
 from cxx import (Byte, Call, Cmp, Compl, Conv, Count, Div, Elem, Lit, LNot, Logic, Name, NonZero,  # noqa: F401
-                 OtherCall, Made, FieldDo, Paren, Bin, SignedBin, Shift, Size, Truth, Value,
+                 OtherCall, Made, FieldDo, LocalDo, Paren, Bin, SignedBin, Shift, Size, Truth, Value,
                  Block, Break, CallStmt, Compound, Continue, Decl, ForLoop, Ite, Fill, Memcpy, Memset, ObjDecl, OutCall, OutDo, Ret, walk,
                  Seq, Set, Skip, Step, Sub, Bswap, Gives, Throw, End, ViewDecl, WhileLoop, walk)
 from cxxtypes import OPTIONS, ClassT, GenT, binders, convert, lean_name, result_type
@@ -197,7 +197,9 @@ class Writer:
             if top is None:
                 continue
             for x in walk(top):
-                if isinstance(x, (Set, Compound, Step)):
+                if isinstance(x, LocalDo):
+                    names.add(x.x)
+                elif isinstance(x, (Set, Compound, Step)):
                     if isinstance(x.target, Name) and x.target.what != "field":
                         names.add(x.target.x)
                     else:
@@ -407,12 +409,16 @@ class Writer:
             out.append("%sme := { me with %s := (← %s.%s%s%s me.%s%s).1 }"
                        % (pad, lean_name(s.field), s.klass.k.name, lean_name(s.method.name), s.klass.ga,
                           " ‹FUEL›" if s.method.fuel else "", lean_name(s.field), "".join(" " + self.expr(a) for a in s.args)))
+        elif isinstance(s, LocalDo):        # the local becomes what its method leaves it
+            out.append("%s%s := (← %s.%s%s%s %s%s).1"
+                       % (pad, lean_name(s.x), s.klass.k.name, lean_name(s.method.name), s.klass.ga,
+                          " ‹FUEL›" if s.method.fuel else "", lean_name(s.x), "".join(" " + self.expr(a) for a in s.args)))
         elif isinstance(s, ObjDecl):
             made = "%s.%s%s%s" % (s.klass.k.name, s.ctor.name, s.klass.ga, "".join(" " + self.expr(a) for a in s.args))
             if s.ctor.throws:       # what it throws, this throws: it is not caught
                 out.append("%slet .gave %s ← %s | %s" % (pad, lean_name(s.x), made, self.say_return(None, "thrown")))
             else:
-                out.append("%slet %s ← %s" % (pad, lean_name(s.x), made))
+                out.append("%slet %s%s ← %s" % (pad, "mut " if s.changed else "", lean_name(s.x), made))
         elif isinstance(s, Decl):
             value = self.expr(s.value)
             self.scope.append((s.x, s.type.lean()))
