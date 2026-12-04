@@ -4,10 +4,10 @@ What must be observably true, and what is not being built. Changes only with the
 meaning is a new version (`REQUIREMENTS_v5.md`); a spelling or lint fix is not. See
 [SE1/R1–R11](https://github.com/wmacevoy/software-engineering/blob/v1.8/guide/04-requirements.md).
 
-Client: Warren MacEvoy, who is also the owner of gosh and of oopc · Date sent: 2026-11-18; v2, 2026-11-21; v3, 2026-12-03; v4, 2026-12-03; v5, 2026-12-04 (a draft) ·
+Client: Warren MacEvoy, who is also the owner of gosh and of oopc · Date sent: 2026-11-18; v2, 2026-11-21; v3, 2026-12-03; v4, 2026-12-03; v5, 2026-12-04 ·
 *Tell us what is wrong with it.*
 
-**v5 (2026-12-04), a draft by the agent, not accepted.** No `_checked`. Code that is not proved calls a
+**v5 (2026-12-04)** No `_checked`. Code that is not proved calls a
 domain by the same ABI as proved code, and that ABI is safe for any caller by the types it takes; the
 check a weak caller needs is made once, where a strong value is made; `pre` is only in `imp`; a
 throw is declared by `THROWS( E, ... )` in the declaration; and `STRONG_CHECK` goes, a proved `noexcept` in its place. It changes the meaning of SHAPE-4 alone, at the client's word
@@ -30,7 +30,7 @@ DOM-1 wording"): a program's proofs stand in the program, no longer under `domai
 records an answer the client gave the same day (Scope decisions: Lean in gosh's check and CI), and
 says where the prover's own suite is now (AUD-1). Everything else is v1's, unchanged; v1 is kept.
 
-**Accepted** by the client, 2026-12-03: v3 ("accept v3"), and v4 ("accept v4"). **v5 is not accepted.** Written by Claude Fable 5.2 from what the client said on 2026-11-17 and 18, in the
+**Accepted** by the client, 2026-12-03: v3 ("accept v3"), and v4 ("accept v4"). And v5, 2026-12-04 ("accept v5"), drafted by Claude Opus 5.5 from what the client said that day and from trying it on `hi/`. Written by Claude Fable 5.2 from what the client said on 2026-11-17 and 18, in the
 sessions where the spike was made. The client's words are quoted; everything else is the agent's
 reading, and is marked *(inferred)* until the client confirms it. The marks are kept, as where each reading came from.
 
