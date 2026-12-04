@@ -123,6 +123,12 @@ if STRONG:
                 for i in range(first - 1, last):
                     lines[i] = ""
             left = "\n".join(lines)                # what is left may name things, and may not do anything
+            # but an exception, which does nothing but say what it is (REQUIREMENTS_v5 SHAPE-4): a
+            # class on std::exception of a constructor that does nothing and a what() that gives a
+            # word in quotes (made blank by plain). It allocates nothing, and is read by a person.
+            left = re.sub(r"\b(?:class|struct)\s+(\w+)\s*:\s*public\s+std::exception\s*\{\s*(?:public\s*:)?\s*\1\s*\(\s*\)\s*noexcept\s*\{\s*\}"
+                          r"\s*(?:public\s*:)?\s*const\s+char\s*\*\s*what\s*\(\s*\)\s*const\s+noexcept\s+override\s*\{\s*return\s+;\s*\}\s*\}\s*;",
+                          lambda m: re.sub(r"[^\n]", " ", m.group(0)), left)
             for m in re.finditer(r"\b(?:class|struct|union)\s+\w+[^;<>]*\{|\)\s*(?:const\s*)?(?:noexcept\s*)?\{", left):
                 i = left.count("\n", 0, m.start())
                 print("ingress: %s:%d: under %s/, and not one of the proved classes:\n    %s" % (rel, i + 1, STRONG, lines[i].strip()))

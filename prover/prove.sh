@@ -52,6 +52,7 @@ for c in "$@"; do
             [ -z "$uonly" ] || uses="$uses --uses-option $u:only:$uonly"
             udef=$(sed -n 's/^defined //p' "from/$u")
             [ -z "$udef" ] || uses="$uses --uses-option $u:defined:$SUBJECT/$udef"
+            uses="$uses $(sed -n 's|^needs \([^ ]*\) \([^ ]*\)$|--uses-option '"$u"':needs:'"$SUBJECT"'/\1:\2|p' "from/$u")"     # and the names it is written with
             used="$used build/${u}Model.olean build/${u}Owed.olean build/${u}Proof.olean"
         done
         rm -f "gen/$c.read.hpp"

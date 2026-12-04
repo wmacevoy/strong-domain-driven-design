@@ -522,6 +522,8 @@ class Klass:
         # initializer list (`inits`), body, `pre`, words, and whether it throws. Its name is the
         # model's: `new` if it is the one, or takes nothing; else `new_` and its parameters' names.
         self.ctors = []
+        # `static C checked( ... )`, each a Method as a constructor is, that may throw; `makes`: the constructor it makes one by
+        self.factories = []
         self.only = False               # read for some methods only (`only`): no constructor is read
         self.handles = set()            # (only) fields that hold an outside function's own state: handed to it, not modelled
         self.inv = None

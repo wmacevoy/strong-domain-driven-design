@@ -78,6 +78,9 @@ def main():
     OPTIONS["of"] = {}
     for u in args.uses_option:
         cls, what, value = u.split(":", 2)
+        if what == "needs":     # a name its own text is written with, as its own from/ file says: PATH:NAME
+            OPTIONS["of"].setdefault(cls, {}).setdefault("needs", []).append(tuple(value.rsplit(":", 1)))
+            continue
         OPTIONS["of"].setdefault(cls, {})[what] = set(value.split(",")) if what == "only" else value
     for o in args.outside:
         name, what, *rest = o.split(":")
@@ -169,12 +172,12 @@ def declared(k, said):
         if kind == "throws" and not ABI_V4:
             raise Unsupported("declared: throws %s in a file of options: REQUIREMENTS_v5 declares a throw by "
                               "THROWS( E, ... ) in the declaration, and nowhere else" % name)
-    throws = {m.name for m in k.methods + k.public + k.ctors if getattr(m, "throws_said", None)}
+    throws = {m.name for m in k.methods + k.public + k.ctors + k.factories if getattr(m, "throws_said", None)}
     for d in list(said) + ["%s:throws" % n for n in sorted(throws)]:
         name, _, kind = d.rpartition(":")
         if kind not in ("ends", "throws"):
             raise Unsupported("declared: %s: not NAME:ends or NAME:throws" % d)
-        ms = [m for m in k.public + k.methods if m.name == name] + [c for c in k.ctors if c.name == name]
+        ms = [m for m in k.public + k.methods if m.name == name] + [c for c in k.ctors + k.factories if c.name == name]
         if not ms:
             raise Unsupported("declared: %s %s, and %s has no method or constructor of that name" % (kind, name, k.name))
         if not any(getattr(m, kind, False) for m in ms):

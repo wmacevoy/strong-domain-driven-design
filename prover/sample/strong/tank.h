@@ -6,10 +6,9 @@
   pair of bounds. Tank::fill_number makes a Level from any number; that it is within the bounds is
   owed there, where it is made, and proved of Tank.
 
-  Tank::fill_checked is the way in for code that is not proved. It takes a LevelChecked, which
-  anything may make from any number: making it is what tests, and ends the process if the number
-  is not within the bounds. So fill_checked expects nothing, and tests nothing more: that it then
-  makes a Level rightly is proved from what a LevelChecked is.
+  Code that is not proved comes in by fill too, with a Level it makes by Level::checked, which
+  tests the number and throws if it is not within the bounds (REQUIREMENTS_v5 SHAPE-4). So Tank
+  needs no way in of its own: what it takes is a type that is within its bounds however it was made.
 */
 #include "strong/bounded.h"
 #include <cstdint>
@@ -19,8 +18,6 @@ namespace Strong {
 static const uint32_t FULL = 100;
 
 typedef bounded<0, FULL, uint32_t> Level;
-
-typedef bounded_checked<0, FULL, uint32_t> LevelChecked;
 
 class Tank
 {
@@ -40,12 +37,6 @@ public:
   void fill_number( uint32_t n )
   {
     Level to( n % 101 );
-    fill( to );
-  }
-
-  void fill_checked( LevelChecked n )
-  {
-    Level to( n.number() );
     fill( to );
   }
 

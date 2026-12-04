@@ -192,7 +192,8 @@ def subject_text(index, path, name, std, builtin, function=False, uses=(), needs
     out += [] if alone else ['#include "%s"' % os.path.abspath(f) for f in OPTIONS.get("includes", [])]     # headers it is written with: compiled, not read
     for upath, uname in uses:      # the classes it takes as parameters, each as it stands, before it; and the functions it calls
         ufn = OPTIONS.get("of", {}).get(uname, {}).get("function")
-        utext = subject_text(index, upath, ufn or uname, std, builtin, function=bool(ufn), alone=True)[0]     # (its own text: what the class read adds is added once, below)
+        utext = subject_text(index, upath, ufn or uname, std, builtin, function=bool(ufn), alone=True,
+                             needs=OPTIONS.get("of", {}).get(uname, {}).get("needs", []))[0]     # (its own text: what the class read adds is added once, below)
         out += utext.split("\n")[1 + len(PRELUDE):]
     for npath, nname in needs:     # and the names it is written with, each as it stands
         out += needed_text(index, npath, nname, std, builtin)

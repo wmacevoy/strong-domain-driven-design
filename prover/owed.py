@@ -20,6 +20,8 @@ def emit_owed(k, src):
     # nothing is owed of what is not read)
     for c in k.ctors or ([] if k.only else [None]):
         L += owed_ctor(k, c, inv)
+    for c in k.factories:
+        L += owed_ctor(k, c, inv)
     for m in k.public:
         mn = lean_name(m.name)
         call = "%s.%s%s" % (n, mn, ga)
@@ -87,7 +89,8 @@ def owed_ctor(k, c, inv):
     ca = "".join(" " + lean_name(p) for p, _ in params)
     new = "%s.%s%s%s" % (n, name, ga, ca)
     pre, tested, throws = (c.pre, c.tested, c.throws) if c else ([], False, False)
-    which = "The constructor" if len(k.ctors) < 2 else "The constructor `%s`" % name
+    which = ("`checked`" if c in k.factories else
+             "The constructor" if len(k.ctors) < 2 else "The constructor `%s`" % name)
     return [
         "  /-- %s commits no memory error%s. -/" % (which, ", where what it tests is so (the process ends otherwise)" if tested else
                                                     ", given what it expects of its caller" if pre else
