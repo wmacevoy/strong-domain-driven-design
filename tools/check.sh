@@ -64,5 +64,7 @@ if [ ! -f "$G/.built" ]; then
     touch "$G/.built"
 fi
 [ -x "$G/tools/proofs.sh" ] || { echo "check: cannot start: gosh at $GOSH_COMMIT has no tools/proofs.sh"; exit 2; }
-(cd "$G" && env -u GOSH PROVER=$OLDPWD/prover PROOFS_OUT=$OLDPWD/build/gosh tools/proofs.sh) || { echo "check: FAIL: gosh's proofs (at $GOSH_COMMIT), by this prover"; exit 1; }
+# STRONG_ABI=v4: gosh is written by v4's rule (`_checked`, STRONG_CHECK, `throws` in its from files)
+# until its domains are written again by v5's (queue item 48, its last batch).
+(cd "$G" && env -u GOSH STRONG_ABI=v4 PROVER=$OLDPWD/prover PROOFS_OUT=$OLDPWD/build/gosh tools/proofs.sh) || { echo "check: FAIL: gosh's proofs (at $GOSH_COMMIT), by this prover"; exit 1; }
 echo "check: PASS"

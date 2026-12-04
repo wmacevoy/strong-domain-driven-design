@@ -1,7 +1,7 @@
 """emit_owed: what must be proved of a class, as one statement in Lean.
 """
 
-from cxxtypes import ClassT, binders, lean_name, result_type
+from cxxtypes import ClassT, binders, lean_name, result_type, ABI_V4
 
 
 def emit_owed(k, src):
@@ -72,8 +72,9 @@ def emit_owed(k, src):
 
 
 def declares(k, name, kind):
-    """Whether it may: declared in its file of options (`ends NAME: why`), or a `_checked` way in."""
-    return name.endswith("_checked") or kind in getattr(k, "declared", {}).get(name, ())
+    """Whether it may: declared by THROWS( E, ... ) in its declaration, or in its file of options
+    (`ends NAME: why`); under STRONG_ABI=v4, also a `_checked` way in."""
+    return (ABI_V4 and name.endswith("_checked")) or kind in getattr(k, "declared", {}).get(name, ())
 
 
 def owed_ctor(k, c, inv):

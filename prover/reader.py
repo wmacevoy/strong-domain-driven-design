@@ -12,7 +12,7 @@ import re
 
 import cxx
 from clang_edge import where, Unsupported, operator_of
-from cxxtypes import OPTIONS, OWN, READ, USED, BytesT, ClassT, GenT, Int
+from cxxtypes import ABI_V4, OPTIONS, OWN, READ, USED, BytesT, ClassT, GenT, Int
 from cxx import (Byte, Call, Cmp, Compl, Conv, Count, Div, Elem, Lit, LNot, Logic, Name, NonZero,
                  OtherCall, Made, FieldDo, LocalDo, Paren, Bin, SignedBin, Shift, Size, Truth, Value,
                  Block, Break, CallStmt, Compound, Continue, Decl, ForLoop, Ite, Fill, Memcpy, Memset, ObjDecl, OutCall, OutDo, Ret,
@@ -68,8 +68,9 @@ def typ(k, t, cursor):
 def not_checked(cursor, method_name, used_name):
     """A proved class is called by proved classes, which are proved to call it rightly: it has no
     use for a test when the program runs. So only a way in for code that is not proved, a method
-    named `..._checked`, may take, make or call anything `_checked`."""
-    if "_checked" in used_name and not method_name.endswith("_checked"):
+    named `..._checked`, may take, make or call anything `_checked`. Under STRONG_ABI=v4 only: v5 has
+    no `_checked`, and a name ending so means nothing."""
+    if ABI_V4 and "_checked" in used_name and not method_name.endswith("_checked"):
         refuse(cursor, "'%s' in '%s', which is not a `_checked` way in: what is proved is called by what is "
                        "proved, and tests nothing when the program runs" % (used_name, method_name))
 
@@ -1629,6 +1630,22 @@ def used_class(cursor, t):
     return ClassT(k, at, t.spelling if at else None)
 
 
+THROWS_SAID = re.compile(r"\bTHROWS\s*\(([^()]*)\)")
+
+
+def throws_said(cursor):
+    """What a method, constructor or function says it may throw, by `THROWS( E, ... )` between its
+    parameters and its body (REQUIREMENTS_v5): the names it lists, or None. The library this reads
+    C++ with sees `noexcept( ... )` there, and not what it names, so the text read is read, as for
+    `pre`."""
+    if cursor.extent.start.file is None:
+        return None
+    head = READ["text"][cursor.extent.start.offset:cursor.extent.end.offset]
+    cut = min([i for i in (head.find(b"{"), head.find(b";")) if i >= 0] or [len(head)])
+    m = THROWS_SAID.search(head[:cut].decode("utf-8", "replace"))
+    return [n.strip() for n in m.group(1).split(",") if n.strip()] if m else None
+
+
 def pre_of(cursor, body, name):
     """(the conditions at the head of a method's body, whether they are tested). `pre(...)`, as
     with_pre wrote it there, is expected of the caller and tested by nothing. STRONG_CHECK is
@@ -1640,6 +1657,9 @@ def pre_of(cursor, body, name):
             break
         said.append(list(c.get_children())[-1])
         kinds.add(READ["text"][c.extent.start.offset:].startswith(b"STRONG_CHECK"))      # the word it stands at, in the text read
+    if True in kinds and not ABI_V4:
+        refuse(cursor, "STRONG_CHECK: REQUIREMENTS_v5 has none. What a weak caller needs is checked where a strong "
+                       "value is made, by its type; what is left is a declared throw (THROWS( E, ... ))")
     if len(kinds) > 1:
         refuse(cursor, "pre(...) and STRONG_CHECK on one method: it is either proved of its callers, or tested")
     tested = kinds == {True}
@@ -1799,6 +1819,7 @@ def read_method(cursor, klass):
     if body is None:
         refuse(cursor, "a method with no body here: the model is the body")
     pre, m.tested = pre_of(cursor, body, m.name)
+    m.throws_said = throws_said(cursor)
     m.words = words(body)
     m.throws = any(v.kind == CK.CXX_THROW_EXPR for v in body.walk_preorder())
     m.ends = any(system_call(v, ENDS + ("__assert_fail", "__assert_rtn", "_assert")) is not None for v in body.walk_preorder())
@@ -1964,6 +1985,7 @@ def read_whole(cursor):
             m.usr = c.get_usr()
             m.throws = any(v.kind == CK.CXX_THROW_EXPR for v in d.walk_preorder())
             pre, m.tested = pre_of(d, ([x for x in d.get_children() if x.kind == CK.COMPOUND_STMT] or [None])[0], k.name)
+            m.throws_said = throws_said(d)
             k.ctors.append(m)
             ctors.append((d, pre))
             ctor = ctor or d

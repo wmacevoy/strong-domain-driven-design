@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <cstring>
 #include <stdexcept>
+#include "../../trusted/throws.h"
 #include <string>
 
 class Opener {
@@ -17,7 +18,7 @@ public:
   Opener() : last(), opened( 0 ) {}
 
   /* A message of n bytes: its first 8 are its mark, the rest its text. Throws where it is shorter than 8. */
-  const Note open( const char* p, uint64_t n )
+  const Note open( const char* p, uint64_t n ) THROWS( std::length_error )
   {
     if ( n < 8 ) {
       throw std::length_error( "a message begins with 8 bytes" );
@@ -29,7 +30,7 @@ public:
   }
 
   /* The text of the last 16 bytes kept, of n of them. */
-  const Note again( uint64_t n )
+  const Note again( uint64_t n ) THROWS( std::length_error )
   {
     if ( n > 16 ) {
       throw std::length_error( "16 bytes are kept" );

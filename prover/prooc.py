@@ -30,7 +30,7 @@ import sys
 import clang.cindex as ci
 
 from clang_edge import configure_libclang, probe, Unsupported   # noqa: E402
-from cxxtypes import OPTIONS, READ
+from cxxtypes import ABI_V4, OPTIONS, READ
 import reader
 from model import emit_model
 from owed import emit_owed
@@ -158,16 +158,23 @@ def main():
 
 
 def declared(k, said):
-    """What the class's own file of options declares may end the process or throw, by name: each
-    NAME:ends or NAME:throws a method or a constructor that can, so that a declaration never says
-    what is not so. A way in for code that is not proved (a `_checked` name, which tests with
-    STRONG_CHECK) is declared by its name. What can and is not declared is owed never to."""
+    """What may end the process or throw, by name, so that a declaration never says what is not so:
+    each `THROWS( E, ... )` in a declaration (REQUIREMENTS_v5: there and nowhere else), and each
+    NAME:ends of the class's own file of options; under STRONG_ABI=v4, NAME:throws there too, and a
+    way in for code that is not proved (a `_checked` name, which tests with STRONG_CHECK) is
+    declared by its name. What can and is not declared is owed never to."""
     out = {}
     for d in said:
         name, _, kind = d.rpartition(":")
+        if kind == "throws" and not ABI_V4:
+            raise Unsupported("declared: throws %s in a file of options: REQUIREMENTS_v5 declares a throw by "
+                              "THROWS( E, ... ) in the declaration, and nowhere else" % name)
+    throws = {m.name for m in k.methods + k.public + k.ctors if getattr(m, "throws_said", None)}
+    for d in list(said) + ["%s:throws" % n for n in sorted(throws)]:
+        name, _, kind = d.rpartition(":")
         if kind not in ("ends", "throws"):
             raise Unsupported("declared: %s: not NAME:ends or NAME:throws" % d)
-        ms = [m for m in k.public if m.name == name] + [c for c in k.ctors if c.name == name]
+        ms = [m for m in k.public + k.methods if m.name == name] + [c for c in k.ctors if c.name == name]
         if not ms:
             raise Unsupported("declared: %s %s, and %s has no method or constructor of that name" % (kind, name, k.name))
         if not any(getattr(m, kind, False) for m in ms):

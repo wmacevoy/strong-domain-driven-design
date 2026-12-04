@@ -4,6 +4,13 @@ Clang's types; the writers only look at them). Three pieces of state are kept he
 USED, OPTIONS and READ.
 """
 
+import os
+
+# REQUIREMENTS_v5 SHAPE-4: no `_checked`, no STRONG_CHECK; a throw is declared by THROWS( E, ... ) in the
+# declaration. STRONG_ABI=v4 reads a program written by v4's rule (a `_checked` way in, which tests with
+# STRONG_CHECK; `throws NAME: why` in its file of options), until it is written again by v5's.
+ABI_V4 = os.environ.get("STRONG_ABI") == "v4"
+
 OPTIONS = {"no_invariant": False, "buffers": {}, "outside": {}, "only": None, "defined": None, "includes": []}       # buffers: TYPE -> (its data method, its length method)
 LEAN_WORDS = set("""at by do else end for from fun have if in let match mut of open return show then
 where with def theorem structure class instance namespace section import variable universe example

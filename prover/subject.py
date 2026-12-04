@@ -37,6 +37,9 @@ PRELUDE = ["#include <cstddef>", "#include <cstdint>", "#include <cstring>", "",
            "namespace Strong { template <uint64_t N, typename Of = void> class fixed { const unsigned char* first; public: "
            "explicit fixed( const unsigned char* a ) : first( a ) {} uint64_t size() const { return N; } "
            "unsigned char at( uint64_t i ) const { PROOC_INSIDE( i < N ); return first[i]; } }; }",
+           # THROWS( E, ... ): what a function may throw, in its declaration (REQUIREMENTS_v5). Read by its
+           # words (prooc.throws_in); to the compiler here it is noexcept( false ).
+           "#ifndef THROWS", "#define THROWS( ... ) noexcept( false )", "#endif",
            "#ifndef STRONG_CHECK", "#define STRONG_CHECK( condition, from ) prooc_pre( condition )", "#endif", ""]
 
 

@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <cstring>
 #include <stdexcept>
+#include "../../trusted/throws.h"
 
 class Keeper {
 public:
@@ -17,7 +18,7 @@ public:
 
   /* Keeps the mark of the first 8 bytes of a message of n, whose rest must be 8 bytes more: throws
      where it is shorter than 8, or its rest is not 8. */
-  void keep( const char* p, uint64_t n )
+  void keep( const char* p, uint64_t n ) THROWS( std::length_error )
   {
     if ( n < 8 ) {
       throw std::length_error( "a message begins with 8 bytes" );

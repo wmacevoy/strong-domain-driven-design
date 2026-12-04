@@ -23,8 +23,9 @@ if [ -z "$READ_ONLY" ]; then
     cp "$home/Prooc.lean" "$home/Audit.lean" build/      # lean reads only what is under the directory it runs in
     "$LEAN" -o build/Prooc.olean build/Prooc.lean
 fi
-# "ends NAME: why" and "throws NAME: why", in a class's from/C (or declares/C, for one of model/): that
-# method or constructor may end the process, or throw. What can and is not declared is owed never to.
+# "ends NAME: why", in a class's from/C (or declares/C, for one of model/): that method or constructor
+# may end the process. A throw is declared by THROWS( E, ... ) in its declaration (REQUIREMENTS_v5);
+# "throws NAME: why" here is read only under STRONG_ABI=v4. What can and is not declared is owed never to.
 # The why is required: a declaration is a decision, and says what it is for.
 declares() {
     [ -f "$1" ] || return 0

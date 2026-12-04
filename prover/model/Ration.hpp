@@ -9,13 +9,14 @@
 #include <cassert>
 #include <cstdint>
 #include <stdexcept>
+#include "../trusted/throws.h"
 
 class Ration {
 public:
   Ration() : stock( 100 ), taken( 0 ) {}
 
   /* Takes n of what is left, and says what is left then; throws if there is not that much. */
-  uint32_t take( uint32_t n )
+  uint32_t take( uint32_t n ) THROWS( std::length_error )
   {
     if ( n > stock ) {
       throw std::length_error( "not that much left" );
@@ -27,7 +28,7 @@ public:
   }
 
   /* Gives back what was taken, all of it; throws if nothing was. */
-  void refill()
+  void refill() THROWS( std::logic_error )
   {
     if ( taken == 0 ) {
       throw std::logic_error( "nothing to give back" );
