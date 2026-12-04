@@ -9,8 +9,8 @@ Client: Warren MacEvoy, who is also the owner of gosh and of oopc · Date sent: 
 
 **v5 (2026-12-04), a draft by the agent, not accepted.** No `_checked`. Code that is not proved calls a
 domain by the same ABI as proved code, and that ABI is safe for any caller by the types it takes; the
-check a weak caller needs is made once, where a strong value is made; `pre` is only in `imp`; no
-run-time check ends the process. It changes the meaning of SHAPE-4 alone, at the client's word
+check a weak caller needs is made once, where a strong value is made; `pre` is only in `imp`; a
+throw is declared beside the declaration; and `STRONG_CHECK` goes, a proved `noexcept` in its place. It changes the meaning of SHAPE-4 alone, at the client's word
 (2026-12-04; queue item 48). Everything else is v4's, unchanged; v4 is kept.
 
 **v4 (2026-12-03)** Claims are claims, and proofs are proofs (the client, 2026-12-03:
@@ -90,19 +90,28 @@ Held by: Warren MacEvoy. The holder proposes a change; the client makes it, in a
   ABI is safe for any caller by its types.** An ABI entry takes and gives only strong values (of a
   strong domain's type, whose invariant is proved), values assumed strong (primitives, the standard
   library), and references to them; no raw pointer (a strong window, such as `subarray`, instead);
-  it has no `pre`; and it declares each exception it may throw. The check a weak caller needs is
+  it has no `pre`; and it says beside its declaration whether it throws: `noexcept` where it never
+  does, and otherwise a comment saying what it throws and when (`/* throws NoDataException when x is
+  empty */`). A throw is declared there and nowhere else. The check a weak caller needs is
   made once, where a strong value is made: its constructor makes the invariant hold, or throws an
   exception it declares. `pre( condition )` is only in `imp`, where every caller is proved: "pre() is
   only in imp, where they can be proven." A relation between arguments that no type carries is a
-  declared throw at the ABI and a `pre` in `imp`. No run-time check ends the process: of
-  `STRONG_CHECK`, "yes i think it goes away." Where two references may be one object, "hard, but the
+  declared throw at the ABI and a `pre` in `imp`. `STRONG_CHECK` goes: "yes i think it goes away."
+  What would end the process in its place is C++'s own: a throw out of a `noexcept` is
+  `std::terminate`. So each `noexcept` is owed a proof that nothing is thrown out of it, and with
+  that proof nothing ends the process. An exception a domain throws allocates nothing, so that
+  making it cannot throw (a `std::exception` whose `what()` gives a literal); otherwise any throw
+  could be a `std::bad_alloc` as well. Where two references may be one object, "hard, but the
   linter can at least find them." *(client, 2026-12-04)* Why: "a real difference is the vanishing of
   _checked. It stopped making sense, and the intermix with constructors was too noisy. I think
   domain abi can only used strong/assumed strong (std, primitive) values and references I think it
   gets the same place as the _checked, without all the duplication and constructor/type
   explosion." "The _checked principle hit the wall at _checked constructor." *(client, 2026-12-04)*
-  And the lint holds the ABI to it: each entry with any other type, a `pre`, or an undeclared throw is
-  refused *(the agent's proposal, (4); client, 2026-12-04: "yes, that's the rule")*. And the proving
+  And the lint holds the ABI to it: each entry with any other type, a `pre`, or a throw not declared
+  so is refused; an override of a standard base's method (`what()`) is the standard's interface, and
+  is let through *(the agent's proposal, (4); client, 2026-12-04: "yes, that's the rule"; how a throw
+  is declared, the proved `noexcept`, and the exception that allocates nothing are the agent's, from
+  trying the rule on `hi/`; client, 2026-12-04: "fold 1-3 in")*. And the proving
   enforces it: "the compiler with the prover can. that is the new 'compile' step." *(client,
   2026-11-18)* And where what is proved stands: "strong domains are in the Strong namespace", and
   "the goal is only strong domains (mosh and [ssh] must be weak in the gosh model as a k4)."
