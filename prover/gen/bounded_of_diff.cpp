@@ -34,7 +34,7 @@ template <typename T, T A, T B> static void run(const char *tag, const std::vect
   for (const std::string &line : lines) {
     std::istringstream in(line);
     int which; in >> which;
-    if (!at && which != 1) { std::printf("no object\n"); continue; }
+    if (!at && which < 1) { std::printf("no object\n"); continue; }
     if (which == 0) {
       try {
       unsigned long long r = wr<T>(at->number());
@@ -48,6 +48,14 @@ template <typename T, T A, T B> static void run(const char *tag, const std::vect
         if (at) *at = made; else at = new (store) Strong::bounded_of<T, A, B>(made);
         std::printf("new inv=%d\n", (int)at->invariant());
       } catch (int) { std::printf("new pre\n"); }
+    }
+    if (which == 2) {
+      try {
+      unsigned long long n0; in >> n0;
+        Strong::bounded_of<T, A, B> made = Strong::bounded_of<T, A, B>::checked(rd<T>(n0));
+        if (at) *at = made; else at = new (store) Strong::bounded_of<T, A, B>(made);
+        std::printf("new inv=%d\n", (int)at->invariant());
+      } catch (int) { std::printf("new pre\n"); } catch (...) { std::printf("new thrown\n"); }
     }
   }
 }

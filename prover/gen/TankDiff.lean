@@ -23,18 +23,7 @@ partial def run (me : Tank) (stdin : IO.FS.Stream) : IO Unit := do
       IO.println s!"fill_number - inv={if Tank.Inv me then 1 else 0}"
       run me stdin
     | none => IO.println "fill_number MEMORY ERROR"
-  | ["2", a0_0] =>
-    match bounded_checked_of.new 0#32 100#32 (BitVec.ofNat 32 a0_0.toNat!) with
-    | none =>
-      IO.println "fill_checked pre"
-      run me stdin
-    | some o0 =>
-      match Tank.fill_checked me o0 with
-      | some (me, _) =>
-        IO.println s!"fill_checked - inv={if Tank.Inv me then 1 else 0}"
-        run me stdin
-      | none => IO.println "fill_checked MEMORY ERROR"
-  | ["3"] =>
+  | ["2"] =>
     match Tank.«at» me with
     | some (me, r) =>
       IO.println s!"at {r.toNat} inv={if Tank.Inv me then 1 else 0}"

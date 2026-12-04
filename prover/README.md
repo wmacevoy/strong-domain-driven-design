@@ -11,7 +11,7 @@ for [Lean 4](https://lean-lang.org), and refuses a class whose boundary leaks. N
 them, and an audit checks them against what the C++ owes.
 
 ```sh
-LEAN=/path/to/lean pixi run ./prover/SUBJECT=prover/sample prove.sh Gauge Tally Zeros Bits Ration Fuse Frame Stamp Histogram frame_begins Checksum Percent Dial Score Shelf Board bounded_of bounded_checked_of Tank   # generate, check, audit, compare (10 s)
+LEAN=/path/to/lean pixi run ./prover/SUBJECT=prover/sample prove.sh Gauge Tally Zeros Bits Ration Fuse Frame Stamp Histogram frame_begins Checksum Percent Dial Score Shelf Board bounded_of Tank   # generate, check, audit, compare (10 s)
 LEAN=/path/to/lean pixi run python prover/test_prooc.py                # 49 refusals, 37 ways to be wrong, the rule for code that is not proved (9 minutes)
 ```
 
@@ -255,7 +255,7 @@ where it stands, from its file's own `#include <cassert>`, whose standard header
 it: `sample/made/latch.h`, since 2026-11-28), and `exit( n )`,
 `_exit`, `_Exit` and `abort()`, anywhere in a method's body. Its model gives back that the process
 ended, and nothing is owed of the state it leaves, since nothing of the program runs after it; what
-follows it may rest on it, as on a `STRONG_CHECK`. Just before an end, a call of the system's whose
+follows it may rest on it. Just before an end, a call of the system's whose
 arguments are literals (`fprintf( stderr, "..." );`) is passed over: it says why, and reads nothing
 of the program's. An assert compiled away (`NDEBUG`) is refused: what follows would rest on a test
 not made. The comparison stops where the C++ ends, and both say so (`model/Fuse.hpp`). **Not yet:**
@@ -271,15 +271,17 @@ its throw can be passed on: as `return call;`, `T x = call;`, or a statement of 
 inside an expression, a loop, or a branch of more than one statement.
 
 **What may end the process or throw is declared** (since 2026-11-28; the owner: "declare all
-throws/exits (uncatchable throw)"). A class's `from/C` (or `declares/C`, for one of `model/`) says,
-one line each, `ends NAME: why` or `throws NAME: why`, of a method or a constructor (by its name in
-what is owed: `new`, `new_s`, ...). The why is required: a declaration is a decision, and says what
-it is for. What can end or throw and is not declared is owed never to: `NAME_never_ends`,
+throws/exits (uncatchable throw)"). What may throw says so in its declaration, where `noexcept`
+would stand: `THROWS( E, ... )` (`trusted/throws.h`; REQUIREMENTS_v5, since 2026-12-04), read from
+the text as `pre` is. What may end the process is declared in a class's `from/C` (or `declares/C`,
+for one of `model/`), one line each, `ends NAME: why`, of a method or a constructor (by its name in
+what is owed: `new`, `new_s`, ...); the why is required: a declaration is a decision, and says what
+it is for. A `throws` line there is refused (under `STRONG_ABI=v4`, which reads a program written by
+v4's rule, it is read as before). What can end or throw and is not declared is owed never to: `NAME_never_ends`,
 `NAME_never_throws`. So an `assert` that is not declared is no longer a test run when the program
 runs but a statement proved of every call (`sample/made/latch.h`: `see`'s is declared, `mark`'s is
 proved). A declaration of a name the class does not have, or of a method that cannot do what it
-says, is refused, so a declaration never says what is not so. A `_checked` way in, which tests what
-code that is not proved hands it (`STRONG_CHECK`), is declared by its name.
+says, is refused, so a declaration never says what is not so.
 
 **A constructor that tests and throws** (since 2026-11-27, `sample/made/mark.h`). Besides assigning
 each field, a constructor's body may test what it is given and throw (`if ( c ) throw E( ... );`,
@@ -463,16 +465,17 @@ constructor's precondition where it makes one. The names such a class is written
 `from/C` says `needs FILE NAME` for each.
 
 **Code that is not proved** cannot be shown to keep a precondition, so it may not call anything
-that says one. It comes in by what expects nothing: `bounded_checked<a, b, type>` is made from any
-number and tests it when the program runs, `STRONG_CHECK( condition, from );`; a method named
-`_checked` takes one, makes the bounded number of it, and calls the method that expects that
-(`Tank::fill_checked`). **A test that fails ends the process**: it says which line called and what
-was expected, and aborts (`trusted/caller.h`). "a failed run-time check is a process kill
-with a single caller stack trace (who called this) --- not a catchable exception" (the client,
-2026-11-18). So code that is not proved hands over only what it has itself made right. A
-`STRONG_CHECK` is read as a `pre` is: the rest of the body may rest on it, since nothing runs
-after it otherwise; what differs is that anything may call it. Only a `_checked` constructor or
-method may have one, as its first statements.
+that says one: a `pre` is only in `imp`, where callers are proved (REQUIREMENTS_v5 SHAPE-4). It
+comes in by what expects nothing, and what it needs tested is tested by the type it hands over.
+A type whose constructor expects something says a second way to make one, `static C checked( ... )
+THROWS( E )`: its body tests, each `if ( condition ) { throw E(); }`, then makes one by the
+constructor from what it was given, `return C( ... );` (`trusted/bounded.h`, `bounded_of::checked`;
+the owner, 2026-12-04, of two ways to make one: "B. I would call the factory ::checked"). It is read
+as one more constructor, which may throw: what is owed of it is owed for everything it is given, so
+its tests are proved to be at least what the constructor expects. `sample/weak/outside.h` fills a
+`Tank` with `Level::checked( n )`, and catches `out_of_bounds`. An exception is a class on
+`std::exception` that allocates nothing, and says only what it is. `STRONG_CHECK`, which ended the
+process, is refused (read under `STRONG_ABI=v4` only).
 `ingress.py CLASS...` is the rule: every line under `SUBJECT` that is not one of the proved
 classes is code that is not proved, and the program is refused if such a line makes a value whose
 constructor says `pre`, or calls a method that does. It is part of proving, as a type error is part
@@ -480,22 +483,15 @@ of compiling. It reads words, not meanings (it says how in its head): it can ref
 another class's method of the same name, and cannot see a value made through a name it was not told.
 
 **What is left to make strong is said.** Each run of `ingress.py` lists every line of code that is
-not proved which uses a way in: "the point is to make it strong, and weak code is evident. any
-call to _checked better not need it." (the client, 2026-11-18) A test there is a tripwire, not a
-gate: it should never fail, and each is a place still to be made strong.
-
-**By a `_checked` name, and by no other.** Code that is not proved calls a proved function or
-method only by a name that ends `_checked`, even where nothing can fail: "weak domains can only
-call _checked versions, even if those versions cannot fail." (the client, 2026-11-18) A method
-that expects nothing and is called only from outside is then simply named so. `ingress.py` refuses
-any other call, and its list of the ways in used is every place the two kinds of code meet.
+not proved which names what is proved: "the point is to make it strong, and weak code is evident."
+(the client, 2026-11-18) Each is a place still to be made strong. Under REQUIREMENTS_v4 these were
+the `_checked` names, and no other name was let through; v5 has no `_checked` (`STRONG_ABI=v4` reads
+a program written by v4's rule, as gosh is until it moves).
 
 **Where what is proved stands.** With `STRONG=dir`, `ingress.py` also holds that what is proved is
 under that directory and in the namespace of its name (`strong/`, `Strong`), and that nothing else
-with a body is: so where a line stands says whether it is proved. And the generator refuses a
-proved method, other than one named `..._checked`, that takes, makes or calls anything `_checked`:
-what is proved is called by what is proved, and tests nothing when the program runs.
-`sample/strong/` is such a directory; `sample/weak/outside.h` is code that is not proved.
+with a body is, but an exception that only says what it is: so where a line stands says whether it
+is proved. `sample/strong/` is such a directory; `sample/weak/outside.h` is code that is not proved.
 
 **What a proof takes as given of the program around it is looked for.** A class is proved alone,
 one method at a time. That is all that is owed only if the rest of the program lets it be, and no

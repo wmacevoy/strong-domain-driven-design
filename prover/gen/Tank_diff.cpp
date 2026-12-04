@@ -43,14 +43,6 @@ int main() {
     }
     if (which == 2) {
       try {
-      unsigned long long n0_0; in >> n0_0;
-      Strong::bounded_checked_of<unsigned int, 0, 100> a0((uint32_t)n0_0);
-      me.fill_checked(a0);
-      std::printf("fill_checked - inv=%d\n", (int)me.invariant());
-      } catch (int) { std::printf("fill_checked pre\n"); }
-    }
-    if (which == 3) {
-      try {
       unsigned long long r = me.at();
       std::printf("at %llu inv=%d\n", r, (int)me.invariant());
       } catch (int) { std::printf("at pre\n"); }

@@ -157,11 +157,13 @@ judged.
   a model written by hand; a statement the proof's author could change; "proved" because of who
   said so. Judged by the audit, and by the proofs made to cheat that it is seen to refuse.
 - **SHAPE-D** What a domain expects of its caller is a type first, a contract second, and never a
-  test. Strong code calls what says `pre(...)`, and each call is proved. Weak code comes in only
-  through names ending `_checked`, and every such place is printed by the check. Force: ___ is sent
-  by someone who may lie. Refuses: a bare pointer and length; a run-time test as the guarantee
-  (it is a tripwire that should never fire); a failed test returned as an answer. Judged by the
-  check's list, which should only shrink.
+  test. Strong code calls what says `pre(...)`, and each call is proved; a `pre` is only in `imp`.
+  Weak code calls the ABI, which expects nothing: where a type's constructor expects something,
+  weak code makes one by the type's `checked`, which tests once and throws a declared exception
+  (REQUIREMENTS_v5 SHAPE-4; until v5, names ending `_checked`, and a failed test ended the process).
+  Every place weak code names what is proved is printed by the check. Force: ___ is sent by someone
+  who may lie. Refuses: a bare pointer and length; a run-time test as the guarantee where a type can
+  carry it; a failed test returned as an answer. Judged by the check's list, which should only shrink.
 - **SHAPE-E** What a proof takes as given of the program around the class is held of the whole
   program, before anything is proved: one name for what a call may write, one owner for anything
   writable, a window that does not move, a context that is retained. Force: "in the end proofs
@@ -445,10 +447,11 @@ does not hold, say so.
 
 10. Say what a method expects as a type. Use `pre(...)` only for what relates two arguments, or an
     argument to the object.
-11. Weak code calls `_checked` names only, even where nothing can fail, so that the list of
-    crossings is complete.
-12. A `_checked` test must not be reachable by bad input from outside: a failed one ends the
-    process. Weak code hands in only what it has itself made right.
+11. Weak code calls the ABI, which says no `pre`; what it hands in that must be tested, it makes by
+    the type's `checked`, once. Every crossing is listed.
+12. What may throw says `THROWS( E )`, and everything else `noexcept`. An exception allocates
+    nothing. Weak code catches what it can be given; proved code is proved never to throw what it
+    does not declare.
 
 **Proving**
 
