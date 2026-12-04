@@ -253,8 +253,16 @@ follows it may rest on it, as on a `STRONG_CHECK`. Just before an end, a call of
 arguments are literals (`fprintf( stderr, "..." );`) is passed over: it says why, and reads nothing
 of the program's. An assert compiled away (`NDEBUG`) is refused: what follows would rest on a test
 not made. The comparison stops where the C++ ends, and both say so (`model/Fuse.hpp`). **Not yet:**
-an end in a constructor, a throw or an end in a class template, a call of a method that may throw
-or end, and `try`.
+an end in a constructor, a throw or an end in a class template, a call of a method that may end
+the process, and `try`.
+
+**A call of a method that may throw** (since 2026-12-04, `sample/thrown/pile.h`). Nothing is caught:
+what it throws, its caller throws, with the state as the call left it. So the caller is a method
+that may throw, and, as for a throw of its own, is owed never to unless it is declared:
+`smaller` gives the pile two numbers before asking for the least, declares nothing, and is proved
+never to throw; `least_or_throw` may give it none, and declares the throw. Such a call is read where
+its throw can be passed on: as `return call;`, `T x = call;`, or a statement of its own, and not
+inside an expression, a loop, or a branch of more than one statement.
 
 **What may end the process or throw is declared** (since 2026-11-28; the owner: "declare all
 throws/exits (uncatchable throw)"). A class's `from/C` (or `declares/C`, for one of `model/`) says,

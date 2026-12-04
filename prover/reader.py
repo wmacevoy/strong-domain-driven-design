@@ -196,6 +196,7 @@ class BodyReader:
         self.calls_fuel = False     # it calls a method that has a loop
         self.objects = {n: t for n, t in method.params if isinstance(t, ClassT)} if method else {}
         self.made = {}          # the locals of a class's type made in this body, by name: their ObjDecl
+        self.throw_ok = set()   # the calls that stand where a throw can be passed on (allow_throw)
         self.unread = set()         # locals of the type given back, not read: made to be given back
         self.filled = set()         # locals declared with no value, every byte of which the next statement copies in
         self.outcalls = 0           # calls of a function outside the program read in this method
@@ -275,8 +276,10 @@ class BodyReader:
         if m is None:
             refuse(c, "a call to '%s', which is not written before this method (or is this method): "
                       "the model of a call is the model of what is called" % ref.spelling)
-        if m.throws or m.ends:
-            refuse(c, "a call of '%s', which may throw or end the process: what its caller does then is not read yet" % m.name)
+        if m.ends:
+            refuse(c, "a call of '%s', which may end the process: what its caller does then is not read yet" % m.name)
+        if m.throws:
+            self.may_throw(c, m)
         args = parts[1:]
         # A view is handed on as a pointer and its length, two arguments for one parameter, as to a
         # constructor (sub_view): n bytes of one of this method's views, from j, owed within it.
@@ -340,6 +343,10 @@ class BodyReader:
             refuse(c, "a call on a %s that is not to a public const method of its class that gives a number"
                       % ("part" if part is not None else "parameter") + (" (one that changes the part is a statement "
                       "of its own)" if part is not None and m is not None and not m.const else ""))
+        if m.ends:
+            refuse(c, "a call of '%s', which may end the process: what its caller does then is not read yet" % m.name)
+        if m.throws:
+            self.may_throw(c, m)
         given = []
         for a, (_, t) in zip(parts[1:], m.params):
             t = ct.of(t)
@@ -367,6 +374,24 @@ class BodyReader:
         f = self.k.field[ref.spelling]
         return f if isinstance(f.type, ClassT) else None
 
+    def allow_throw(self, c):
+        """A call that stands where what it throws can be passed on: the whole value of a `return`
+        or of a local's first value, or a statement of its own (through C++'s casts and copies)."""
+        while c is not None:
+            c = unparen(c)
+            self.throw_ok.add(c.hash)
+            inner = list(c.get_children()) if c.kind in (CK.UNEXPOSED_EXPR, CK.CALL_EXPR) else []
+            c = inner[0] if c.kind == CK.UNEXPOSED_EXPR and len(inner) == 1 else None
+
+    def may_throw(self, c, m):
+        """A call of a method that may throw is read where its throw is passed on, and the caller
+        then may throw what it throws (read_method marked it so): nothing is caught."""
+        if (c.hash not in self.throw_ok or self.loops or self.in_block or self.in_ctor or self.plain
+                or self.m is None or not self.m.throws):
+            refuse(c, "a call of '%s', which may throw, where its throw is not passed on: it is read as "
+                      "`return call;`, `T x = call;` or a statement of its own, not inside an expression, "
+                      "a loop or a branch of more than one statement" % m.name)
+
     def local_do(self, c):
         """LocalDo, if a CALL_EXPR calls a method that is not const of a local value of another class
         made in this body; else None. The local is changed as a part is, by its own public methods,
@@ -388,6 +413,10 @@ class BodyReader:
         if not m.public or len(parts) - 1 != len(m.params):
             refuse(c, "a call on a local value of a class that is not to a public method of its class, with every argument")
         not_checked(c, self.m.name, m.name)
+        if m.ends:
+            refuse(c, "a call of '%s', which may end the process: what its caller does then is not read yet" % m.name)
+        if m.throws:
+            self.may_throw(c, m)
         given = []
         for a, (_, t) in zip(parts[1:], m.params):
             t = u.of(t)
@@ -417,6 +446,10 @@ class BodyReader:
         if not m.public or len(parts) - 1 != len(m.params):
             refuse(c, "a call on a part that is not to a public method of its class, with every argument")
         not_checked(c, self.m.name, m.name)
+        if m.ends:
+            refuse(c, "a call of '%s', which may end the process: what its caller does then is not read yet" % m.name)
+        if m.throws:
+            self.may_throw(c, m)
         given = []
         for a, (_, t) in zip(parts[1:], m.params):
             t = part.type.of(t)
@@ -746,6 +779,8 @@ class BodyReader:
     def stmt(self, c):
         k = c.kind
         at = where(c)
+        if k in (CK.CALL_EXPR, CK.UNEXPOSED_EXPR):
+            self.allow_throw(c)         # a call as a statement of its own
         if k == CK.COMPOUND_STMT:
             stmts, inner = [], list(c.get_children())
             for i, s in enumerate(inner):
@@ -858,6 +893,8 @@ class BodyReader:
                 if len(init) != 1 and v.spelling not in self.filled:
                     refuse(v, "the local '%s' has no first value: it would begin as anything" % v.spelling)
                 t = typ(self.k, v.type, v)
+                if len(init) == 1:
+                    self.allow_throw(init[0])
                 value = Lit(0, t.width, place=where(v)) if len(init) != 1 else self.expr(init[0])     # (every byte is copied in next)
                 self.declare(v, v.spelling)
                 decls.append(Decl(named(v.spelling), t, value, word=next((w.spelling for w in v.get_tokens()), ""), place=where(v)))
@@ -876,6 +913,8 @@ class BodyReader:
             return Ret(None, place=at)
         if k == CK.RETURN_STMT:
             value = list(c.get_children())
+            if value:
+                self.allow_throw(value[0])
             called = unparen(value[0]) if value else None
             if called is not None and called.kind == CK.CALL_EXPR and self.own_call(called) is not None:
                 call = self.own_call(called)     # `return method( ... );`: its state, then its answer
@@ -1709,6 +1748,14 @@ def read_method(cursor, klass):
                 made = [x for x in v.get_children() if x.kind not in (CK.TYPE_REF, CK.TEMPLATE_REF, CK.NAMESPACE_REF)]
                 if len(made) == 1 and chosen(u, unparen(made[0]), v).throws:
                     m.throws = True     # what its constructor throws, the method throws: it is not caught (no try is read)
+    for v in body.walk_preorder():        # a call of a method that may throw: what it throws, this throws (no try is read)
+        ref = v.referenced if v.kind == CK.CALL_EXPR else None
+        if ref is not None and ref.kind == CK.CXX_METHOD:
+            owner = ref.semantic_parent.spelling
+            table = ready_of(klass) if owner == klass.name else ready_of(klass.uses[owner]) if owner in klass.uses else {}
+            called = table.get(ref.spelling)
+            if called is not None and called.throws:
+                m.throws = True
     if (m.throws or m.ends) and klass.generic:
         refuse(cursor, "a throw, or an end of the process, in a class template")
     return m, MethodText(cursor, body, pre)

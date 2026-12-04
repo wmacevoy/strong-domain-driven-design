@@ -185,6 +185,15 @@ class Writer:
             return "if %s%s then" % ("¬ " if negate else "", text)
         return "if %s(← %s) then" % ("!" if negate else "", text)
 
+    def throws_at(self, e):
+        """Whether a value is a call of a method that may throw: its Lean text is then an Outcome,
+        unwrapped where it stands (`let .gave v := ... | return thrown`)."""
+        return isinstance(e, (Call, OtherCall)) and e.method.throws
+
+    def pass_on(self, pad, outcome, x="_"):
+        """What a call threw, this throws, with the state as the call left it."""
+        return "%slet .gave %s := %s | %s" % (pad, x, outcome, self.say_return(None, "thrown"))
+
     def say_return(self, value, outcome=None):
         if self.m.throws or self.m.ends:        # what it gives back is a Prooc.Outcome
             value = "." + outcome if outcome else "(.gave %s)" % value
@@ -402,13 +411,28 @@ class Writer:
             f = self.k.field[s.field]
             value = sum(s.byte << (8 * i) for i in range(f.type.width // 8))
             out.append("%sme := { me with %s := Vector.replicate %d %d#%d }" % (pad, lean_name(f.name), f.count, value, f.type.width))
+        elif isinstance(s, CallStmt) and s.call.method.throws:
+            out.append("%slet «called» ← %s" % (pad, self.call(s.call)))
+            if not s.call.method.const:
+                out.append("%sme := «called».1" % pad)
+            out.append(self.pass_on(pad, "«called».2"))
         elif isinstance(s, CallStmt):
             call = self.call(s.call)
             out.append("%sme := (← %s).1" % (pad, call) if not s.call.method.const else "%slet _ ← %s" % (pad, call))
+        elif isinstance(s, FieldDo) and s.method.throws:
+            out.append("%slet «called» ← %s.%s%s%s me.%s%s" % (pad, s.klass.k.name, lean_name(s.method.name), s.klass.ga,
+                       " ‹FUEL›" if s.method.fuel else "", lean_name(s.field), "".join(" " + self.expr(a) for a in s.args)))
+            out.append("%sme := { me with %s := «called».1 }" % (pad, lean_name(s.field)))
+            out.append(self.pass_on(pad, "«called».2"))
         elif isinstance(s, FieldDo):        # the part becomes what its method leaves it
             out.append("%sme := { me with %s := (← %s.%s%s%s me.%s%s).1 }"
                        % (pad, lean_name(s.field), s.klass.k.name, lean_name(s.method.name), s.klass.ga,
                           " ‹FUEL›" if s.method.fuel else "", lean_name(s.field), "".join(" " + self.expr(a) for a in s.args)))
+        elif isinstance(s, LocalDo) and s.method.throws:
+            out.append("%slet «called» ← %s.%s%s%s %s%s" % (pad, s.klass.k.name, lean_name(s.method.name), s.klass.ga,
+                       " ‹FUEL›" if s.method.fuel else "", lean_name(s.x), "".join(" " + self.expr(a) for a in s.args)))
+            out.append("%s%s := «called».1" % (pad, lean_name(s.x)))
+            out.append(self.pass_on(pad, "«called».2"))
         elif isinstance(s, LocalDo):        # the local becomes what its method leaves it
             out.append("%s%s := (← %s.%s%s%s %s%s).1"
                        % (pad, lean_name(s.x), s.klass.k.name, lean_name(s.method.name), s.klass.ga,
@@ -419,6 +443,10 @@ class Writer:
                 out.append("%slet .gave %s ← %s | %s" % (pad, lean_name(s.x), made, self.say_return(None, "thrown")))
             else:
                 out.append("%slet %s%s ← %s" % (pad, "mut " if s.changed else "", lean_name(s.x), made))
+        elif isinstance(s, Decl) and self.throws_at(s.value):
+            out.append(self.pass_on(pad, self.expr(s.value), "«gave»"))
+            self.scope.append((s.x, s.type.lean()))
+            out.append("%slet mut %s : %s := «gave»" % (pad, lean_name(s.x), s.type.lean()))
         elif isinstance(s, Decl):
             value = self.expr(s.value)
             self.scope.append((s.x, s.type.lean()))
@@ -434,7 +462,14 @@ class Writer:
             out.append("%slet «called» ← %s" % (pad, call))
             if not s.value.method.const:
                 out.append("%sme := «called».1" % pad)
-            out.append(pad + self.say_return("«called».2"))
+            if s.value.method.throws:
+                out.append(self.pass_on(pad, "«called».2", "«gave»"))
+                out.append(pad + self.say_return("«gave»"))
+            else:
+                out.append(pad + self.say_return("«called».2"))
+        elif isinstance(s, Ret) and self.throws_at(s.value):
+            out.append(self.pass_on(pad, self.expr(s.value), "«gave»"))
+            out.append(pad + self.say_return("«gave»"))
         elif isinstance(s, Ret):
             out.append(pad + self.say_return(self.expr(s.value) if s.value is not None else "()"))
         elif isinstance(s, Throw) and self.in_ctor:     # no object is made
