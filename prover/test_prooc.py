@@ -417,7 +417,7 @@ RED = [
     ("as it is: proved, a constructor that tests what it is given and throws, and fills and copies its bytes", "Mark", lambda work: None, 0, "PROVED Mark"),
     ("the constructor drops its test of the view's length: the copy may pass the view's end, and its safety proof fails", "Mark",
      lambda work: (replace("sample/made/mark.h", "    if ( n != 8 ) {\n      throw std::length_error( \"a mark is made of 8 bytes\" );\n    }\n", "")(work),
-                   replace("from/Mark", "throws new_s: a mark is made of 8 bytes, and what it is given may not be\n", "")(work)),
+                   replace("sample/made/mark.h", "  Mark( const char* s, uint64_t n ) THROWS( std::length_error )", "  Mark( const char* s, uint64_t n )")(work)),
      1, "MarkProof.lean"),
     ("the constructor fills its head with ones: a new object breaks the invariant, and its proof fails", "Mark",
      replace("sample/made/mark.h", "memset( bytes, 0, 4 );", "memset( bytes, 1, 4 );"), 1, "MarkProof.lean"),
