@@ -62,35 +62,6 @@ theorem fill_number_inv : ∀ (me : Tank) (n : BitVec 32) (me' : Tank) (r : Unit
   simp [Tank.fill_number, bounded_of.new, made n, hv] at h
   rw [← h]; exact hi
 
-/-- The way in for code that is not proved: a LevelChecked is within the bounds (its invariant:
-making one is what tested), so the Level `fill_checked` makes of its number is made rightly, and
-`fill` is given what it expects. -/
-theorem fill_checked_some (me : Tank) (n : bounded_checked_of (BitVec 32)) (hinv : Inv me)
-    (hn : bounded_checked_of.Inv 0#32 100#32 n) :
-    ∃ v, Tank.fill_checked me n = some v ∧ Inv v.1 := by
-  have hb : 0#32 ≤ n.value ∧ n.value ≤ 100#32 := by simpa [bounded_checked_of.Inv] using hn
-  have hl : bounded_of.Inv 0#32 100#32 ({ value := n.value } : bounded_of (BitVec 32)) := by
-    simpa [bounded_of.Inv] using hb
-  have hs := fill_safe me { value := n.value } hinv hl
-  cases hf : Tank.fill me { value := n.value } with
-  | none => simp [hf] at hs
-  | some v =>
-    refine ⟨(v.1, ()), ?_, fill_inv me _ v.1 v.2 hinv hl hf⟩
-    simp [Tank.fill_checked, bounded_checked_of.number, bounded_of.new, bounded_of.new_pre, hb, hf]
-
-theorem fill_checked_safe : ∀ (me : Tank) (n : bounded_checked_of (BitVec 32)), Inv me →
-    bounded_checked_of.Inv 0#32 100#32 n → (Tank.fill_checked me n).isSome := by
-  intro me n hinv hn
-  obtain ⟨v, hv, _⟩ := fill_checked_some me n hinv hn
-  simp [hv]
-
-theorem fill_checked_inv : ∀ (me : Tank) (n : bounded_checked_of (BitVec 32)) (me' : Tank) (r : Unit),
-    Inv me → bounded_checked_of.Inv 0#32 100#32 n → Tank.fill_checked me n = some (me', r) → Inv me' := by
-  intro me n me' r hinv hn h
-  obtain ⟨v, hv, hi⟩ := fill_checked_some me n hinv hn
-  rw [hv] at h
-  cases h; exact hi
-
 theorem at_safe : ∀ (me : Tank), Inv me → (Tank.«at» me).isSome := by
   intro me _; simp [Tank.«at»]
 
@@ -99,7 +70,7 @@ theorem at_same : ∀ (me me' : Tank) (r : BitVec 32), Tank.«at» me = some (me
 
 /-- Everything owed. -/
 theorem owed : Tank.Owed :=
-  { new_safe, new_inv, fill_safe, fill_inv, fill_number_safe, fill_number_inv, fill_checked_safe, fill_checked_inv, at_safe, at_same }
+  { new_safe, new_inv, fill_safe, fill_inv, fill_number_safe, fill_number_inv, at_safe, at_same }
 
 end Proof
 end Tank

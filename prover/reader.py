@@ -12,7 +12,7 @@ import re
 
 import cxx
 from clang_edge import where, Unsupported, operator_of
-from cxxtypes import OPTIONS, OWN, READ, USED, BytesT, ClassT, GenT, Int
+from cxxtypes import ABI_V4, OPTIONS, OWN, READ, USED, BytesT, ClassT, GenT, Int
 from cxx import (Byte, Call, Cmp, Compl, Conv, Count, Div, Elem, Lit, LNot, Logic, Name, NonZero,
                  OtherCall, Made, FieldDo, LocalDo, Paren, Bin, SignedBin, Shift, Size, Truth, Value,
                  Block, Break, CallStmt, Compound, Continue, Decl, ForLoop, Ite, Fill, Memcpy, Memset, ObjDecl, OutCall, OutDo, Ret,
@@ -68,8 +68,9 @@ def typ(k, t, cursor):
 def not_checked(cursor, method_name, used_name):
     """A proved class is called by proved classes, which are proved to call it rightly: it has no
     use for a test when the program runs. So only a way in for code that is not proved, a method
-    named `..._checked`, may take, make or call anything `_checked`."""
-    if "_checked" in used_name and not method_name.endswith("_checked"):
+    named `..._checked`, may take, make or call anything `_checked`. Under STRONG_ABI=v4 only: v5 has
+    no `_checked`, and a name ending so means nothing."""
+    if ABI_V4 and "_checked" in used_name and not method_name.endswith("_checked"):
         refuse(cursor, "'%s' in '%s', which is not a `_checked` way in: what is proved is called by what is "
                        "proved, and tests nothing when the program runs" % (used_name, method_name))
 
@@ -1629,6 +1630,22 @@ def used_class(cursor, t):
     return ClassT(k, at, t.spelling if at else None)
 
 
+THROWS_SAID = re.compile(r"\bTHROWS\s*\(([^()]*)\)")
+
+
+def throws_said(cursor):
+    """What a method, constructor or function says it may throw, by `THROWS( E, ... )` between its
+    parameters and its body (REQUIREMENTS_v5): the names it lists, or None. The library this reads
+    C++ with sees `noexcept( ... )` there, and not what it names, so the text read is read, as for
+    `pre`."""
+    if cursor.extent.start.file is None:
+        return None
+    head = READ["text"][cursor.extent.start.offset:cursor.extent.end.offset]
+    cut = min([i for i in (head.find(b"{"), head.find(b";")) if i >= 0] or [len(head)])
+    m = THROWS_SAID.search(head[:cut].decode("utf-8", "replace"))
+    return [n.strip() for n in m.group(1).split(",") if n.strip()] if m else None
+
+
 def pre_of(cursor, body, name):
     """(the conditions at the head of a method's body, whether they are tested). `pre(...)`, as
     with_pre wrote it there, is expected of the caller and tested by nothing. STRONG_CHECK is
@@ -1640,6 +1657,9 @@ def pre_of(cursor, body, name):
             break
         said.append(list(c.get_children())[-1])
         kinds.add(READ["text"][c.extent.start.offset:].startswith(b"STRONG_CHECK"))      # the word it stands at, in the text read
+    if True in kinds and not ABI_V4:
+        refuse(cursor, "STRONG_CHECK: REQUIREMENTS_v5 has none. What a weak caller needs is checked where a strong "
+                       "value is made, by its type; what is left is a declared throw (THROWS( E, ... ))")
     if len(kinds) > 1:
         refuse(cursor, "pre(...) and STRONG_CHECK on one method: it is either proved of its callers, or tested")
     tested = kinds == {True}
@@ -1799,6 +1819,7 @@ def read_method(cursor, klass):
     if body is None:
         refuse(cursor, "a method with no body here: the model is the body")
     pre, m.tested = pre_of(cursor, body, m.name)
+    m.throws_said = throws_said(cursor)
     m.words = words(body)
     m.throws = any(v.kind == CK.CXX_THROW_EXPR for v in body.walk_preorder())
     m.ends = any(system_call(v, ENDS + ("__assert_fail", "__assert_rtn", "_assert")) is not None for v in body.walk_preorder())
@@ -1904,6 +1925,7 @@ def read_whole(cursor):
     texts = []
     ctor = inv = None
     ctors = []          # each constructor's cursor (where it is defined) and its pre( conditions ), as k.ctors
+    factories = []      # `static C checked( ... )`: each (Method, the cursor of its body's tests), as k.factories
     only = OPTIONS["only"]
     fields = []
     for c in cursor.get_children():
@@ -1964,6 +1986,7 @@ def read_whole(cursor):
             m.usr = c.get_usr()
             m.throws = any(v.kind == CK.CXX_THROW_EXPR for v in d.walk_preorder())
             pre, m.tested = pre_of(d, ([x for x in d.get_children() if x.kind == CK.COMPOUND_STMT] or [None])[0], k.name)
+            m.throws_said = throws_said(d)
             k.ctors.append(m)
             ctors.append((d, pre))
             ctor = ctor or d
@@ -1971,6 +1994,8 @@ def read_whole(cursor):
             body = [x for x in c.get_children() if x.kind == CK.COMPOUND_STMT]
             if not body or list(body[0].get_children()):
                 refuse(c, "a destructor that does something")
+        elif kind == CK.CXX_METHOD and c.is_static_method() and c.spelling == "checked":
+            factories.append(read_factory(c, k, cursor))
         elif kind == CK.CXX_METHOD:
             if c.is_virtual_method() or c.is_static_method():
                 refuse(c, "a virtual or static method (the spike reads plain methods)")
@@ -2029,7 +2054,64 @@ def read_whole(cursor):
     k.field = {f.name: f for f in k.fields}
     k.public = [m for m in k.methods if m.public]
     read_bodies(k, cursor, ctors, inv, texts, buffer_ctor=ctor)
+    for m, tests in factories:
+        read_factory_body(k, cursor, m, tests)
     return k, texts
+
+
+def read_factory(c, k, kc):
+    """`static C checked( P... ) THROWS( E )`: the way in for code that is not proved (REQUIREMENTS_v5
+    SHAPE-4), when C's constructor expects something of its caller. Its body is tests, each
+    `if ( condition ) { throw E(); }`, then `return C( p... );`, which makes one by the constructor
+    from the parameters as they were given. Read as one more constructor, which may throw: what is
+    owed of it is owed whatever it is given, for it expects nothing."""
+    m = cxx.Method("checked", False, c.access_specifier == ci.AccessSpecifier.PUBLIC, None, place=where(c))
+    if not m.public:
+        refuse(c, "a `checked` that is not public: it is the way in for code that is not proved")
+    if [t.spelling for t in c.get_tokens()][:3] != ["static", k.name, "checked"]:
+        refuse(c, "a static `checked` that does not give back a value of its own class")
+    read_params(c, k, m)
+    if any(not isinstance(t, (Int, GenT)) for _, t in m.params):
+        refuse(c, "a `checked` that takes other than numbers (not yet)")
+    m.usr = c.get_usr()
+    m.throws_said = throws_said(c)
+    if not m.throws_said:
+        refuse(c, "a `checked` that does not say what it throws: THROWS( E )")
+    body = [x for x in c.get_children() if x.kind == CK.COMPOUND_STMT]
+    if len(body) != 1:
+        refuse(c, "a `checked` with no body here")
+    stmts = list(body[0].get_children())
+    if not stmts or stmts[-1].kind != CK.RETURN_STMT:
+        refuse(c, "a `checked` that does not end by `return %s( ... );`" % k.name)
+    words = [t.spelling for t in stmts[-1].get_tokens()]
+    want = ["return", k.name, "("] + ",".join(n for n, _ in m.params).replace(",", " , ").split() + [")"]
+    if words[:len(want)] != want or words[len(want):] not in ([], [";"]):
+        refuse(stmts[-1], "a `checked` that does not end by `return %s( %s );`, its parameters as they were given"
+               % (k.name, ", ".join(n for n, _ in m.params)))
+    for x in stmts[:-1]:
+        parts = list(x.get_children())
+        if x.kind != CK.IF_STMT or len(parts) != 2 or not any(v.kind == CK.CXX_THROW_EXPR for v in parts[1].walk_preorder()):
+            refuse(x, "in a `checked`, what is not a test `if ( condition ) { throw E(); }`")
+    m.throws = bool(stmts[:-1])
+    return m, stmts[:-1]
+
+
+def read_factory_body(k, kc, m, tests):
+    """The tests of a `checked`, read as a constructor's body is (they read its parameters, and no
+    field); and the constructor its last line makes one by."""
+    if len(k.ctors) != 1:
+        refuse(kc, "a `checked` in a class of other than one constructor (not yet)")
+    m.makes = k.ctors[0]
+    if [t.lean() for _, t in m.makes.params] != [t.lean() for _, t in m.params] or m.makes.throws:
+        refuse(kc, "a `checked` that does not take what the constructor takes, or a constructor that throws (not yet)")
+    for v in (k.generic[1] if k.generic else []):
+        named(v)
+    for n, _ in m.params:
+        named(n)
+    body = BodyReader(k, kc, {}, in_ctor=True, method=m)
+    m.body = cxx.Block([body.stmt(x) for x in tests])
+    m.words = [w for x in tests for w in words(x)]
+    k.factories.append(m)
 
 
 def read_function(cursor):

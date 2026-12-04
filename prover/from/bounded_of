@@ -1,1 +1,2 @@
 strong/bounded.h
+needs strong/bounded.h out_of_bounds

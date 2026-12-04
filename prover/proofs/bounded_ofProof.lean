@@ -30,9 +30,29 @@ theorem number_safe (A B : T) (me : bounded_of T) : bounded_of.Inv A B me → (b
 theorem number_same (A B : T) (me me' : bounded_of T) (r : T) : bounded_of.number A B me = some (me', r) → me' = me := by
   intro h; simp [bounded_of.number] at h; exact h.1.symm
 
+/-- `checked` tests, as its condition, what the constructor expects: so past the test the
+constructor makes one, and what it makes is within the bounds as one made by the constructor is. -/
+theorem checked_safe (A B raw : T) : (bounded_of.checked A B raw).isSome := by
+  by_cases hp : bounded_of.new_pre A B raw
+  · have hp' : A ≤ raw ∧ raw ≤ B := hp
+    simp [bounded_of.checked, bounded_of.new, hp, hp']
+  · have hp' : ¬ (A ≤ raw ∧ raw ≤ B) := hp
+    simp [bounded_of.checked, hp']
+
+theorem checked_inv (A B raw : T) (me : bounded_of T) : bounded_of.checked A B raw = some (.gave me) → bounded_of.Inv A B me := by
+  intro h
+  by_cases hp : bounded_of.new_pre A B raw
+  · have hp' : A ≤ raw ∧ raw ≤ B := hp
+    simp [bounded_of.checked, bounded_of.new, hp, hp'] at h
+    subst h
+    simpa [bounded_of.Inv, bounded_of.new_pre] using hp
+  · have hp' : ¬ (A ≤ raw ∧ raw ≤ B) := hp
+    simp [bounded_of.checked, hp'] at h
+
 /-- Everything owed. -/
 theorem owed : bounded_of.Owed :=
-  { new_safe := new_safe, new_inv := new_inv, number_safe := number_safe, number_same := number_same }
+  { new_safe := new_safe, new_inv := new_inv, number_safe := number_safe, number_same := number_same,
+    checked_safe := checked_safe, checked_inv := checked_inv }
 
 end Proof
 end bounded_of

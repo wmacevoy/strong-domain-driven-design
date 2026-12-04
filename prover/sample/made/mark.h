@@ -10,11 +10,12 @@
 #include <cstdint>
 #include <cstring>
 #include <stdexcept>
+#include "../../trusted/throws.h"
 
 class Mark {
 public:
   /* 12 bytes: 4 zeros, then the 8 bytes of s. Throws unless s is 8 bytes. */
-  Mark( const char* s, uint64_t n )
+  Mark( const char* s, uint64_t n ) THROWS( std::length_error )
   {
     if ( n != 8 ) {
       throw std::length_error( "a mark is made of 8 bytes" );

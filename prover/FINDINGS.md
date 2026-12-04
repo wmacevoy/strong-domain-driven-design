@@ -1,3 +1,32 @@
+## 2026-12-04 — REQUIREMENTS_v5 in the prover: THROWS, no STRONG_CHECK, and bounded made two ways
+
+**What happened.** v5 (accepted 2026-12-04) has no `_checked`: weak and strong code call one ABI, a
+`pre` is only in `imp`, and what may throw says `THROWS( E )`. The prover read v4's rule. For
+`bounded`, whose constructor expects, the owner chose two ways to make one: "B. I would call the
+factory ::checked".
+
+**What changed.** `THROWS( E, ... )` (`trusted/throws.h`) is read from the declaration, and a
+`throws` line in `from/` is refused; `STRONG_CHECK` is refused; ingress lets weak code call the ABI by
+any name, lists each place, and refuses only what reaches a `pre`. `bounded_of::checked( raw )
+THROWS( out_of_bounds )` is read as one more constructor that tests and then makes one by the
+constructor: modelled, owed, proved, and compared with the C++ (8004 lines, 1382 of them thrown).
+`bounded_checked_of` and `Tank::fill_checked` are gone. `STRONG_ABI=v4` reads a program written by
+v4's rule; `tools/check.sh` proves gosh so, with v4's trusted files at the prover gosh names. The
+judge proves 43 classes; the suite passes; `check-at 9d6463d` passes, gosh proved by it.
+
+**Found on the way.** (1) gosh's check found what no sample did: a name a used class brings
+(`CryptoException`) written twice where the class names it too. Fixed, and a case of the suite now
+holds it (seen red). The owner, after: "use your judgement about when to check with gosh; building
+a feature on small tools until testing on a big version makes sense" (`tools/check-at.sh --lite`).
+(2) By v5's rule ingress refuses a call by the method's name on any object: it reads words, and
+refuses more, never less; the scope of a proved object's name is read under v4 only. (3) What the
+interface is was read by use: a public method with a `pre` that only proved code calls is `imp` by
+use, and ingress refuses weak code that reaches it.
+
+**Changed:** the prover, its trusted `bounded.h`, samples, suite, README, `docs/STRONG_DOMAINS.md`
+SHAPE-D, `tools/check.sh` and `check-at.sh`. Not yet: the ABI lint (allowed types; `noexcept` or
+`THROWS` on what weak code calls), item 48's other batches.
+
 ## 2026-12-04 — calls a proved function makes: a local of a class, a call that may throw, a function of the set
 
 **What happened.** The owner's hello sample (`prover/sample/stats/`, then `hi/`) wanted to read as

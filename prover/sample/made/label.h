@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <cstring>
 #include <stdexcept>
+#include "../../trusted/throws.h"
 #include <string>
 
 class Label {
@@ -23,7 +24,7 @@ public:
   }
 
   /* 4 zeros, then the 8 bytes of s. Throws unless s is 8 bytes. */
-  Label( const char* s, uint64_t n )
+  Label( const char* s, uint64_t n ) THROWS( std::length_error )
   {
     if ( n != 8 ) {
       throw std::length_error( "a label is made of 8 bytes" );

@@ -28,15 +28,15 @@ def cpp_type(t):
 def waits(k):
     """Whether there is no object until a line of the script makes one: a constructor expects
     something of its caller, may throw, or takes a view."""
-    return any(c.pre or c.throws or any(isinstance(t, BytesT) for _, t in c.params) for c in k.ctors)
+    return any(c.pre or c.throws or any(isinstance(t, BytesT) for _, t in c.params) for c in k.ctors + k.factories)
 
 
 def lined(k):
     """The constructors a line of the script may make the object by, after the public methods' lines:
     the one, if it takes anything; or every one, of a class of several."""
     if len(k.ctors) == 1:
-        return k.ctors if k.ctor_params or k.generic else []
-    return k.ctors
+        return (k.ctors if k.ctor_params or k.generic else []) + k.factories
+    return k.ctors + k.factories
 
 
 def new_line(k, c, which, made, again):
@@ -251,7 +251,8 @@ def emit_diff_cpp(k, header):
             made.append("(%s)c%d" % (cpp_type(ct), i2))
         given = "(%s)" % ", ".join(made) if made else ""
         if waits(k):
-            L += ["      try {", "        %s made%s;" % (k.qual, given),
+            L += ["      try {", ("        %s made = %s::checked%s;" % (k.qual, k.qual, given or "()")) if c in k.factories else
+                  "        %s made%s;" % (k.qual, given),
                   "        if (at) *at = made; else at = new (store) %s(made);" % k.qual,
                   '        std::printf("new inv=%%d\\n", %s);' % inv,
                   '      } catch (int) { std::printf("new pre\\n"); }' +
@@ -299,6 +300,13 @@ def emit_diff_lean_generic(k):
           "    match %s.new%s%s with" % (n, k.ga, "".join(" " + value(t, w) for (_, t), w in zip(k.ctor_params, words))),
           "    | some me =>", "      IO.println s!\"new inv=%s\"" % inv, "      " + again % "(some me)",
           "    | none =>", "      IO.println \"new %s\"" % ("pre" if k.ctor_pre else "MEMORY ERROR"), "      " + again % "me?"]
+    for c in k.factories:       # `checked`: the line after the constructor's
+        words = ["c%d" % i for i in range(len(c.params))]
+        L += ["  | [%s], _ =>" % ", ".join(['"%d"' % (len(k.public) + 1)] + words),
+              "    match %s.checked%s%s with" % (n, k.ga, "".join(" " + value(t, w) for (_, t), w in zip(c.params, words))),
+              "    | some (.gave me) =>", "      IO.println s!\"new inv=%s\"" % inv, "      " + again % "(some me)",
+              "    | some _ =>", "      IO.println \"new thrown\"", "      " + again % "me?",
+              "    | none =>", "      IO.println \"new MEMORY ERROR\"", "      " + again % "me?"]
     for i, m in enumerate(k.public):
         pats = ["a%d" % j for j in range(len(m.params))]
         args = "".join(" " + value(t, "a%d" % j) for j, (_, t) in enumerate(m.params))
@@ -347,7 +355,7 @@ def emit_diff_cpp_generic(k, header):
           "  alignas(%s) unsigned char store[sizeof(%s)];" % (q, q), "  %s *at = nullptr;" % q,
           "  for (const std::string &line : lines) {",
           "    std::istringstream in(line);", "    int which; in >> which;",
-          '    if (!at && which != %d) { std::printf("no object\\n"); continue; }' % len(k.public)]
+          '    if (!at && which < %d) { std::printf("no object\\n"); continue; }' % len(k.public)]
 
     def read(params, L):
         args = []
@@ -370,7 +378,15 @@ def emit_diff_cpp_generic(k, header):
     L += ["        %s made%s;" % (q, "(%s)" % made if made else ""),
           "        if (at) *at = made; else at = new (store) %s(made);" % q,
           '        std::printf("new inv=%%d\\n", %s);' % inv,
-          '      } catch (int) { std::printf("new pre\\n"); }', "    }", "  }", "}", "",
+          '      } catch (int) { std::printf("new pre\\n"); }', "    }"]
+    for c in k.factories:
+        L += ["    if (which == %d) {" % (len(k.public) + 1), "      try {"]
+        made = read(c.params, L)
+        L += ["        %s made = %s::checked(%s);" % (q, q, made),
+              "        if (at) *at = made; else at = new (store) %s(made);" % q,
+              '        std::printf("new inv=%%d\\n", %s);' % inv,
+              '      } catch (int) { std::printf("new pre\\n"); } catch (...) { std::printf("new thrown\\n"); }', "    }"]
+    L += ["  }", "}", "",
           "int main() {", "  std::vector<std::string> lines;", "  std::string line;",
           "  while (std::getline(std::cin, line)) lines.push_back(line);"]
     for tag, cpp_t, _, bounds, _, _, _ in AT:
@@ -395,7 +411,7 @@ def emit_script(k, steps):
         return str(rng.randrange(2) if t.is_bool else rng.randrange(8) if rng.random() < 0.5 else rng.randrange(1 << t.width))
 
     lines = []
-    made = lined(k) if not k.generic else k.ctors
+    made = lined(k) if not k.generic else k.ctors + k.factories
     kinds = len(k.public) + len(made)
     for _ in range(steps if kinds else 0):
         i = rng.randrange(kinds)

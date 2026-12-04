@@ -17,14 +17,16 @@
  * For a floating type, a number within finite bounds is not an infinity and is not "not a number":
  * the compiler is asked that the bounds themselves are finite. (A floating bound needs C++20.)
  *
- * Two ways to make one. bounded, for a proved class: nothing tested. bounded_checked, below, for
- * everything else: tested when the program runs, and the process ends if the test fails.
+ * Two ways to make one (REQUIREMENTS_v5 SHAPE-4). The constructor, for proved code: nothing tested.
+ * bounded_of::checked( raw ), for everything else: it tests what the constructor expects, and
+ * throws out_of_bounds where it is not so. Code that is not proved may not call the constructor
+ * itself, which expects something of its caller: the proving refuses the program (prover/ingress.py).
  */
 
 #ifndef STRONG_BOUNDED_H
 #define STRONG_BOUNDED_H
 
-#include "caller.h"
+#include "throws.h"
 
 #ifndef __cpp_contracts
 #define pre( condition )
@@ -32,6 +34,14 @@
 #endif
 
 namespace Strong {
+
+/* What bounded_of::checked throws: a number that is not within the bounds. It allocates nothing. */
+class out_of_bounds : public std::exception
+{
+public:
+  out_of_bounds() noexcept {}
+  const char* what() const noexcept override { return "a number that is not within its bounds"; }
+};
 
 template <typename T, T A, T B>
 class bounded_of
@@ -44,41 +54,22 @@ private:
 public:
   explicit bounded_of( T raw ) pre( A <= raw && raw <= B ) : value( raw ) {}
 
-  T number( void ) const { return value; }
+  /* The way in from code that is not proved: one made from raw, or out_of_bounds if raw is not within the bounds. */
+  static bounded_of checked( T raw ) THROWS( out_of_bounds )
+  {
+    if ( !( A <= raw && raw <= B ) ) {
+      throw out_of_bounds();
+    }
+    return bounded_of( raw );
+  }
+
+  T number( void ) const noexcept { return value; }
 
   bool invariant() const { return A <= value && value <= B; }
 };
 
 /* The same, as it is said: the bounds first. A bound that the type cannot hold exactly does not compile. */
 template <auto A, auto B, typename T> using bounded = bounded_of<T, T{ A }, T{ B }>;
-
-/*
- * The way in from code that is not proved. bounded_checked<a, b, type> is made from any number,
- * and expects nothing: it tests the number, when the program runs, and the process ends if it is
- * not within the bounds, saying who made it (caller.h). So one that exists is within its bounds,
- * as a bounded is; what differs is who may make one, and what that costs. Code that is not proved
- * may not make a bounded itself: the proving refuses the program (prover/ingress.py).
- */
-template <typename T, T A, T B>
-class bounded_checked_of
-{
-  static_assert( A - A == 0 && B - B == 0, "a bound that is not a finite number" );
-
-private:
-  T value;
-
-public:
-  explicit bounded_checked_of( T raw, caller from = caller() ) : value( raw )
-  {
-    STRONG_CHECK( A <= raw && raw <= B, from );
-  }
-
-  T number( void ) const { return value; }
-
-  bool invariant() const { return A <= value && value <= B; }
-};
-
-template <auto A, auto B, typename T> using bounded_checked = bounded_checked_of<T, T{ A }, T{ B }>;
 
 }
 

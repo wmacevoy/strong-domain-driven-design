@@ -1,3 +1,2 @@
 thrown/pile.h function
 uses Pile
-throws call: given 0, nothing is added, and the pile has no least

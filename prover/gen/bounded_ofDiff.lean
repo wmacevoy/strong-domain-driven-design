@@ -15,6 +15,17 @@ partial def run {T : Type} [LE T] [DecidableLE T] [Inhabited T] (A : T) (B : T) 
     | none =>
       IO.println "new pre"
       run A B rd wr me? rest
+  | ["2", c0], _ =>
+    match bounded_of.checked A B (rd c0.toNat!) with
+    | some (.gave me) =>
+      IO.println s!"new inv={if bounded_of.Inv A B me then 1 else 0}"
+      run A B rd wr (some me) rest
+    | some _ =>
+      IO.println "new thrown"
+      run A B rd wr me? rest
+    | none =>
+      IO.println "new MEMORY ERROR"
+      run A B rd wr me? rest
   | ["0"], some me =>
     match bounded_of.number A B me with
     | some (me, r) =>

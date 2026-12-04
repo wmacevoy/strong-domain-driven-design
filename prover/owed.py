@@ -1,7 +1,7 @@
 """emit_owed: what must be proved of a class, as one statement in Lean.
 """
 
-from cxxtypes import ClassT, binders, lean_name, result_type
+from cxxtypes import ClassT, binders, lean_name, result_type, ABI_V4
 
 
 def emit_owed(k, src):
@@ -19,6 +19,8 @@ def emit_owed(k, src):
     # (a class read for some methods only: its constructors are not read unless `only` names it, and
     # nothing is owed of what is not read)
     for c in k.ctors or ([] if k.only else [None]):
+        L += owed_ctor(k, c, inv)
+    for c in k.factories:
         L += owed_ctor(k, c, inv)
     for m in k.public:
         mn = lean_name(m.name)
@@ -72,8 +74,9 @@ def emit_owed(k, src):
 
 
 def declares(k, name, kind):
-    """Whether it may: declared in its file of options (`ends NAME: why`), or a `_checked` way in."""
-    return name.endswith("_checked") or kind in getattr(k, "declared", {}).get(name, ())
+    """Whether it may: declared by THROWS( E, ... ) in its declaration, or in its file of options
+    (`ends NAME: why`); under STRONG_ABI=v4, also a `_checked` way in."""
+    return (ABI_V4 and name.endswith("_checked")) or kind in getattr(k, "declared", {}).get(name, ())
 
 
 def owed_ctor(k, c, inv):
@@ -86,7 +89,8 @@ def owed_ctor(k, c, inv):
     ca = "".join(" " + lean_name(p) for p, _ in params)
     new = "%s.%s%s%s" % (n, name, ga, ca)
     pre, tested, throws = (c.pre, c.tested, c.throws) if c else ([], False, False)
-    which = "The constructor" if len(k.ctors) < 2 else "The constructor `%s`" % name
+    which = ("`checked`" if c in k.factories else
+             "The constructor" if len(k.ctors) < 2 else "The constructor `%s`" % name)
     return [
         "  /-- %s commits no memory error%s. -/" % (which, ", where what it tests is so (the process ends otherwise)" if tested else
                                                     ", given what it expects of its caller" if pre else
