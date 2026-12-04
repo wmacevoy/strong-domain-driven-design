@@ -179,6 +179,21 @@ judged.
   (open/close, retain/recall, a system or library call) not stated at the boundary. The program's
   claim names that boundary: "strong, assuming ___ is strong". Judged by a person, reading the map
   against the check's lists.
+- **SHAPE-H** A domain is a directory, and each function of its ABI has files of its own: its
+  header, its code, its claims (`prover/sample/stats/`: `strong/stats/min.h`, `min.cpp`,
+  `min.claims.cpp`; `domain.h` names the ABI). This is ceremony, and ceremony is carried
+  complexity (SE1/D12), so it is kept only for the fears it retires (SE1/P4), in the owner's words:
+  "merge conflicts and large reasoning. it also makes tests faster because unchanged code does not
+  trip a re-test." *(owner, 2026-12-04)* Force: two people, or two agents, changing one domain at
+  once; a reader, or a proof, that must hold a whole domain to change one function; a check that
+  grows with the program, not with the change. Refuses: two ABI functions in one file; a file that
+  reaches into another function's inside. Judged by the lint (not yet), and by the check's time
+  for a one-function change. **Not yet held, the third fear:** the prover's cache (`prove.sh`) keys
+  a domain on its own files and on the *key* of each domain it uses, which hashes that domain's
+  code; so a change inside `MinMax` that leaves its ABI and claims as they were still proves every
+  user of it again. To retire the fear, a user's key holds what its proof may see of a used domain,
+  its ABI and claims (queue item 46), not its code; and the key is per function, not per domain.
+  Queue item 49.
 
 ## Design, test, prove: where each claim is held
 
