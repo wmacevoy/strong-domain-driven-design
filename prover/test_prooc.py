@@ -346,6 +346,8 @@ RED = [
      replace("sample/strong/bounded.h", "if ( !( A <= raw && raw <= B ) ) {", "if ( !( raw <= B ) ) {"), 1, "bounded_ofProof.lean"),
     ("checked tests nothing: one is made of anything, and the template's own proof fails, so no class that takes one may rest on its bounds (from gosh, 2026-11-26)", "bounded_of",
      replace("sample/strong/bounded.h", "if ( !( A <= raw && raw <= B ) ) {", "if ( !( raw <= raw ) ) {"), 1, "bounded_ofProof.lean"),
+    ("a class names what a class it uses brings already (out_of_bounds, of bounded_of): written once, and proved (from gosh, 2026-12-04: Session and CryptoException)", "bounded_of Tank",
+     lambda work: open(os.path.join(work, "from", "Tank"), "a").write("needs strong/bounded.h out_of_bounds\n"), 0, "PROVED Tank"),
     ("checked says nothing of what it throws: refused", "bounded_of",
      replace("sample/strong/bounded.h", "static bounded_of checked( T raw ) THROWS( out_of_bounds )", "static bounded_of checked( T raw )"), 2, "THROWS( E )"),
     ("checked makes one of what it was not given: refused", "bounded_of",
