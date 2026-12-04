@@ -209,11 +209,13 @@ class Call(Node):
 @dataclass
 class OtherCall(Node):
     """A call of a public const method of `obj`, a value of another class (`klass`, a ClassT):
-    a parameter or a local, or (`field`) a field of this class that is such a value."""
+    a parameter or a local, or (`field`) a field of this class that is such a value; or (`fn`) a
+    function of the set, `obj` its domain, called on its one state."""
     obj: str
     klass: object
     method: object
     args: list
+    fn: bool = field(default=False, kw_only=True)
     field: bool = False
 
 

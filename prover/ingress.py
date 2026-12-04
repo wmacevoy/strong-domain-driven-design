@@ -61,7 +61,7 @@ for c in sys.argv[1:]:
     said = open(os.path.join(DOMAIN, "from", c)).read().split("\n")
     rel = said[0].split()[0]
     first = said[0].split()
-    own = first[2] if first[1:2] == ["class"] and len(first) > 2 else c      # its name in the C++ ("class NAME")
+    own = first[2] if first[1:2] in (["class"], ["function"]) and len(first) > 2 else c      # its name in the C++ ("class NAME", "function NAME")
     domain_of[own] = c
     head = open(os.path.join(DOMAIN, "gen", c + ".subject.hpp")).readline()
     m = re.search(r"(?:class|function) %s, lines (\d+) to (\d+) of " % re.escape(own), head)

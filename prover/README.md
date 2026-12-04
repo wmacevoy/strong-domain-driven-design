@@ -203,7 +203,13 @@ comparison is compiled with is the class's own. So two parts' classes of one nam
 
 **A function that is not a method** (`from/C` with the word `function`) is read as a class with no
 state and one method, `call`: what is owed of it is that it ends and commits no memory error, for
-every argument.
+every argument. `from/C` may name it with its namespaces, `FILE function Measure::imp::greater`,
+where two functions have one spelling; C is then the domain's name. **A function may call a
+function of the set** (since 2026-12-04, `sample/calls/greater.h`): `uses U`, where `from/U` says
+`function`, and the call is the call of U's model, on its one state, with what U expects of its
+caller, or may throw, owed at the call as at a method's. `Measure::greater`, the boundary, calls
+`Measure::imp::greater`, the implementation; its `from/` file says `uses Bounds` too, for what the
+text it calls is written with.
 
 **What a method expects of its caller is said by a type.** A parameter may be a value of another
 class read here (`from/C` has a further line, `uses U`). What is owed of the method is then owed
@@ -535,7 +541,7 @@ N bytes are there (gosh: `src/meetup/sealed.h`, where the length has just been f
 those; the classes that use it are read with unsigned numbers only); arithmetic on a T;
 a precondition that reads an array or calls a method; a part of a class template, or in one,
 and a part handed to a method or one of its methods handed a part or a view,
-calls to a function, a reference parameter (so a function cannot
+a reference parameter (so a function cannot
 give back more than one number), a local array, bases and `virtual`, `switch`, `std::string`. A
 class named as something of Lean's own (`Sum`, `List`) does not compile there, and fails loudly.
 

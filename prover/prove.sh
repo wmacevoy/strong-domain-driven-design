@@ -37,14 +37,15 @@ for c in "$@"; do
     kind=""; cname=""; used=""     # used: the compiled files of each class it uses, which its proof may import
     if [ -f "from/$c" ]; then
         : "${SUBJECT:?prove.sh: from/$c names a file of another program: set SUBJECT to its directory}"
-        read -r rel kind cname < "from/$c"  # the file; "function" if C is one, not a class; or "class NAME"
-        [ "$kind" = class ] || cname="$c"
+        read -r rel kind cname < "from/$c"  # the file; "function" if C is one, not a class; or "class NAME"; or "function NAME", its C++ name (Stats::imp::max)
+        [ "$kind" = class ] || { [ "$kind" = function ] && [ -n "$cname" ]; } || cname="$c"
         source="$SUBJECT/$rel"
         uses=""                             # further lines, "uses U": a class its methods take as a parameter, or it has as a part
         for u in $(sed -n 's/^uses //p' "from/$c"); do
             [ -n "$READ_ONLY" ] || [ -f "build/${u}Proof.olean" ] || { echo "FAIL: $c: it uses $u, which is not proved yet: name $u before it"; exit 1; }
-            read -r urel _ < "from/$u"
+            read -r urel ukind ucname < "from/$u"
             uses="$uses --uses $SUBJECT/$urel:$u"
+            [ "$ukind" != function ] || uses="$uses --uses-option $u:function:${ucname:-$u}"     # a function of the set it calls
             # and what it is read with, as its own from/ file says: its `only`, and where its methods are defined
             uonly=$(sed -n 's/^only //p' "from/$u" | tr ' ' ',')
             [ -z "$uonly" ] || uses="$uses --uses-option $u:only:$uonly"

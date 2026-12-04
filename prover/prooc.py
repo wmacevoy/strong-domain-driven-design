@@ -36,7 +36,7 @@ from model import emit_model
 from owed import emit_owed
 from compare import (emit_diff_cpp, emit_diff_cpp_generic, emit_diff_lean, emit_diff_lean_generic,
                      emit_script)
-from subject import PRE_FLAGS, file_scope, subject_text, with_pre
+from subject import PRE_FLAGS, file_scope, named_as, spaces_of, subject_text, with_pre
 
 
 def main():
@@ -138,7 +138,7 @@ def main():
         if not classes:
             raise Unsupported("%s: no class at file scope" % path)
         if wanted:          # the classes it uses stand before it in the text: they are read as parameters' types
-            classes = [c for c in classes if c.spelling == wanted]
+            classes = [c for c in classes if named_as(spaces_of(c), c.spelling, wanted)]
         for c in classes:
             k = reader.read(c)      # all that is refused is refused here: what follows writes
             k.declared = declared(k, args.declares) if (not wanted or c.spelling == wanted) else {}

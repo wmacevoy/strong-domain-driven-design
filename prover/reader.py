@@ -383,6 +383,34 @@ class BodyReader:
             inner = list(c.get_children()) if c.kind in (CK.UNEXPOSED_EXPR, CK.CALL_EXPR) else []
             c = inner[0] if c.kind == CK.UNEXPOSED_EXPR and len(inner) == 1 else None
 
+    def fn_call(self, c):
+        """OtherCall, for a call of a function of the set (`uses U`): the call of its model, on its
+        one state, with what it expects of its caller, or may throw, owed here as at a method's."""
+        ref = c.referenced
+        if ref is None or ref.kind != CK.FUNCTION_DECL:
+            return None
+        u = used_function(ref)
+        if u is None:
+            return None
+        m = u.methods[0]
+        not_checked(c, self.m.name if self.m else "the constructor", ref.spelling)
+        if self.in_ctor or self.plain:
+            refuse(c, "a call of a function in the constructor, the invariant or a precondition")
+        args = list(c.get_children())[1:]
+        if len(args) != len(m.params):
+            refuse(c, "a call with a default argument")
+        if m.ends:
+            refuse(c, "a call of '%s', which may end the process: what its caller does then is not read yet" % ref.spelling)
+        if m.throws:
+            self.may_throw(c, m)
+        given = []
+        for a, (_, t) in zip(args, m.params):
+            if not isinstance(t, Int) or int_of(a.type, a).width != t.width:
+                refuse(a, "an argument that is not the parameter's own type (a function of the set is handed numbers)")
+            given.append(self.expr(a))
+        self.k.uses[u.name] = u
+        return OtherCall(u.name, ClassT(u, None, None), m, given, fn=True, place=where(c))
+
     def may_throw(self, c, m):
         """A call of a method that may throw is read where its throw is passed on, and the caller
         then may throw what it throws (read_method marked it so): nothing is caught."""
@@ -574,6 +602,8 @@ class BodyReader:
             return e
         if k == CK.CALL_EXPR and self.bounded_size(c) is not None:
             return self.bounded_size(c)
+        if k == CK.CALL_EXPR and self.fn_call(c) is not None:
+            return self.fn_call(c)
         if k == CK.CALL_EXPR and self.other_call(c) is not None:
             return self.other_call(c)
         if k == CK.CALL_EXPR and self.own_call(c) is not None:
@@ -1532,6 +1562,39 @@ def can_fail(c, plain, parts=False):
 # The class
 # ---------------------------------------------------------------------------
 
+def spaces_of(c):
+    """The namespaces a declaration is in, outermost first."""
+    out, p = [], c.semantic_parent
+    while p is not None and p.kind == CK.NAMESPACE:
+        out.insert(0, p.spelling)
+        p = p.semantic_parent
+    return tuple(out)
+
+
+def named_as(spaces, spelling, name):
+    """Whether a thing of these namespaces and this spelling is the one `name` says: its own name,
+    or its name with the namespaces it is in, innermost last (`Stats::imp::max`)."""
+    want = name.split("::")
+    return spelling == want[-1] and tuple(want[:-1]) == tuple(spaces)[len(spaces) - len(want) + 1:]
+
+
+USED_FN = {}        # the functions of the set read, by their domain's name
+
+
+def used_function(ref):
+    """The function of the set a call names (`uses U`, where from/U says `FILE function NAME`), read
+    as a class with one method, `call`, under its domain's name; or None."""
+    for u, theirs in OPTIONS.get("of", {}).items():
+        q = theirs.get("function")
+        if q and named_as(spaces_of(ref), ref.spelling, q):
+            if u not in USED_FN:
+                k = read_function(ref.get_definition() or ref)
+                k.name, k.qual = u, "::".join(spaces_of(ref) + (ref.spelling,))
+                USED_FN[u] = k
+            return USED_FN[u]
+    return None
+
+
 def used_class(cursor, t):
     """The class a value's type is, as a ClassT: a class read here, or a class template read here,
     at the type and the values this use gives it."""
@@ -1756,6 +1819,9 @@ def read_method(cursor, klass):
             called = table.get(ref.spelling)
             if called is not None and called.throws:
                 m.throws = True
+        elif ref is not None and ref.kind == CK.FUNCTION_DECL and used_function(ref) is not None:
+            if used_function(ref).methods[0].throws:
+                m.throws = True     # what a function of the set throws, this throws
     if (m.throws or m.ends) and klass.generic:
         refuse(cursor, "a throw, or an end of the process, in a class template")
     return m, MethodText(cursor, body, pre)

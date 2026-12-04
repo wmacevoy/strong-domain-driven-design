@@ -78,7 +78,8 @@ class Writer:
         if isinstance(e, OtherCall):
             m = e.method
             return "((← %s.%s%s%s %s%s)).2" % (e.klass.k.name, lean_name(m.name), e.klass.ga, " ‹FUEL›" if m.fuel else "",
-                                              ("me." if e.field else "") + lean_name(e.obj), "".join(" " + self.expr(a) for a in e.args))
+                                              "%s.raw" % e.klass.k.name if e.fn else ("me." if e.field else "") + lean_name(e.obj),
+                                              "".join(" " + self.expr(a) for a in e.args))
         if isinstance(e, Bswap):
             return "(Prooc.bswap %s)" % self.expr(e.e)
         if isinstance(e, Sub):      # part of a view, or of an array, handed on: none unless it is within
