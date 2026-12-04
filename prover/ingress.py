@@ -4,16 +4,18 @@ ingress -- the rule between code that is proved and code that is not.
 
 A method or a constructor that says `pre( condition )` is not tested when the program runs: every
 call of it must be proved to keep the condition. A proved class's calls are (prove.sh). Code that
-is not proved cannot be, so it may not make such a call at all: it comes in by the ways that expect
-nothing and test for themselves (a `_checked` type or method). This refuses the program otherwise.
+is not proved cannot be, so it may not make such a call at all. By REQUIREMENTS_v5 a `pre` is only
+in what is not a domain's ABI (its `imp`), and code that is not proved calls the ABI, by any name:
+the ABI expects nothing a type does not hold, and declares what it throws (THROWS). This refuses the
+program where code that is not proved reaches a `pre`, and lists every place it calls what is proved.
 
     DOMAIN=dir SUBJECT=dir python3 ingress.py CLASS...      after prove.sh CLASS..., which wrote gen/
 
 CLASS... are the proved classes (DOMAIN/from/C names each one's file under SUBJECT). Every other
 line of every .h, .hpp, .cc and .cpp under SUBJECT is code that is not proved.
 
-And code that is not proved calls what is proved by a name that ends `_checked`, and by no other,
-even where nothing can fail: so every place the two meet is found by that word. It refuses, in code
+Under STRONG_ABI=v4 (a program written by v4's rule), code that is not proved calls what is proved
+by a name that ends `_checked`, and by no other, even where nothing can fail: so every place the two meet is found by that word. It refuses, in code
 that is not proved, a call of a proved function by another name, and `NAME.method(` or
 `NAME->method(` by another name where NAME was declared there with a proved class's type: from
 where it is declared to the end of its block, for a name declared in a function; in all the file,
@@ -45,6 +47,7 @@ DOMAIN = os.environ.get("DOMAIN") or os.path.dirname(os.path.abspath(__file__))
 SUBJECT = os.environ.get("SUBJECT")
 if not SUBJECT or len(sys.argv) < 2:
     sys.exit("ingress: set SUBJECT, and name the proved classes")
+V4 = os.environ.get("STRONG_ABI") == "v4"
 
 
 def plain(text):
@@ -113,7 +116,7 @@ if STRONG:
             rel = os.path.relpath(os.path.join(root, f), SUBJECT)
             if ("/" + STRONG.strip("/") + "/") not in "/" + rel or not f.endswith((".h", ".hpp", ".cc", ".cpp")):
                 continue
-            if f in ("caller.h", "subarray.h"):     # who called and the end of the process; the window on an array: trusted, read by a person
+            if f in ("caller.h", "subarray.h", "throws.h"):     # who called and the end of the process; the window on an array; THROWS: trusted, read by a person
                 continue
             lines = plain(open(os.path.join(root, f), encoding="utf-8", errors="replace").read()).split("\n")
             for first, last, _ in proved.get(rel, []):
@@ -157,6 +160,8 @@ while more:
         if said and any(re.search(r"\b%s\b" % re.escape(t), said.group(0).replace(name, " ", 1)) for t in types):
             types.add(name)
             more = True
+if not V4:          # v5: every place code that is not proved names what is proved is a way in, by any name
+    ways = set(types) | set(functions)
 
 def block_of(text, at):
     """Where a name declared at AT is in scope, as (first, last) offsets: to the end of its block if
@@ -234,7 +239,7 @@ for root, _, files in sorted(os.walk(SUBJECT)):
         for name, c in called.items():
             for m in re.finditer(r"(?:\.|->)\s*%s\s*\(" % re.escape(name), text):
                 found.append((m.start(), "calls %s, which in %s expects something of its caller" % (name, c)))
-        for fn in functions:
+        for fn in functions if V4 else ():
             if not fn.endswith("_checked"):
                 for m in re.finditer(r"\b%s\s*\(" % re.escape(fn), text):
                     found.append((m.start(), "calls %s, which is proved, by a name that is not `_checked`" % fn))
@@ -246,7 +251,7 @@ for root, _, files in sorted(os.walk(SUBJECT)):
             for m in re.finditer(r"\b%s\s*(?:\.|->)\s*(\w+)\s*\(" % re.escape(name), text):
                 if not any(first <= m.start() <= last for first, last in spans):
                     continue
-                if not m.group(1).endswith("_checked"):
+                if V4 and not m.group(1).endswith("_checked"):
                     found.append((m.start(), "calls %s on %s, which is of a proved class, and not by a `_checked` name" % (m.group(1), name)))
         for at, why in sorted(found):
             n = text.count("\n", 0, at)
@@ -255,11 +260,13 @@ for root, _, files in sorted(os.walk(SUBJECT)):
             print("ingress: %s:%d: code that is not proved %s:\n    %s" % (rel, n + 1, why, raw[n].strip()))
             refused += 1
 if refused:
-    print("ingress: REFUSED: %d. Code that is not proved comes in by a `_checked` name, and by no other." % refused)
+    print("ingress: REFUSED: %d. %s" % (refused, "Code that is not proved comes in by a `_checked` name, and by no other." if V4 else
+          "Code that is not proved calls the ABI, which expects nothing of it: a `pre` is only in `imp`, where callers are proved."))
     sys.exit(1)
 print("ingress: ok: code that is not proved makes no %s and calls no %s"
       % (", ".join(sorted(made)) or "(nothing expects)", ", ".join(sorted(called)) or "(no such method)"))
-print("ingress: code that is not proved comes in at %d place%s (each by a `_checked` name; a test there should never fail):"
-      % (len(weak), "" if len(weak) == 1 else "s"))
+print("ingress: code that is not proved comes in at %d place%s (%s):"
+      % (len(weak), "" if len(weak) == 1 else "s", "each by a `_checked` name; a test there should never fail" if V4 else
+         "each by the ABI; what it may throw, it declares"))
 for w in weak:
     print("    " + w[:150])

@@ -478,7 +478,51 @@ def red():
         check("%s: %s" % (klass, name), got == code and expect in out, "(exit %d) %s" % (got, out.strip()[-300:]))
 
 
+V5_WEAK = """/* code that is not proved, written by REQUIREMENTS_v5's rule: it calls the ABI by its names */
+#include "local/bounds.h"
+#include "thrown/pile.h"
+#include <stdexcept>
+
+inline uint32_t from_outside( uint32_t a, uint32_t b )
+{
+  Pile pile;
+  pile.add( a );
+  try {
+    return least_or_throw( b ) + a;
+  } catch ( const std::logic_error& ) {
+    return 0;
+  }
+}
+"""
+
+
+def ingress_v5(weak):
+    """ingress.py by REQUIREMENTS_v5's rule, on Bounds (whose least and greatest say pre), Pile
+    (whose least THROWS) and least_or_throw, with WEAK as code that is not proved beside them."""
+    names = "Bounds larger Pile smaller least_or_throw imp_greater greater".split()
+    with tempfile.TemporaryDirectory() as d:
+        work = os.path.join(d, "w")
+        shutil.copytree(HERE, work, ignore=shutil.ignore_patterns("build", "gen", "__pycache__"))
+        shutil.rmtree(os.path.join(work, "sample", "stats"))
+        open(os.path.join(work, "sample", "weak", "v5.h"), "w").write(weak)
+        env = dict(os.environ, LEAN=LEAN, PYTHON=sys.executable, SUBJECT=os.path.join(work, "sample"))
+        env.pop("STRONG_ABI", None)
+        r = subprocess.run(["sh", os.path.join(work, "prove.sh")] + names, capture_output=True, text=True, env=env)
+        if r.returncode:
+            return r.returncode, r.stdout + r.stderr
+        r = subprocess.run([sys.executable, os.path.join(work, "ingress.py")] + names, capture_output=True, text=True, env=env)
+        return r.returncode, r.stdout + r.stderr
+
+
 def ingress_cases():
+    got, out = ingress_v5(V5_WEAK)
+    check("ingress, v5: code that is not proved calls the ABI by its own names, and a method that THROWS: accepted, each place listed",
+          got == 0 and "ingress: ok" in out and "each by the ABI" in out and "v5.h:" in out,
+          "(exit %d) %s" % (got, out.strip()[-300:]))
+    got, out = ingress_v5(V5_WEAK.replace("  pile.add( a );\n", "  pile.add( a );\n  Bounds bounds;\n  bounds.add( a );\n  a = bounds.greatest();\n"))
+    check("ingress, v5: code that is not proved calls a method that says pre (its place is imp, where callers are proved): refused",
+          got == 1 and "calls greatest, which in Bounds expects something of its caller" in out and "a `pre` is only in `imp`" in out,
+          "(exit %d) %s" % (got, out.strip()[-300:]))
     got, out = ingress(lambda work: None)
     check("ingress: as it is, code that is not proved comes in by a checked type and method: accepted",
           got == 0 and "ingress: ok" in out, "(exit %d) %s" % (got, out.strip()[-300:]))
