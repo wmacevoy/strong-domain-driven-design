@@ -1,3 +1,28 @@
+## 2026-12-04 — calls a proved function makes: a local of a class, a call that may throw, a function of the set
+
+**What happened.** The owner's hello sample (`prover/sample/stats/`, then `hi/`) wanted to read as
+`MinMax minmax; minmax.add( a ); minmax.add( b ); return minmax.least();` inside a function of a
+domain that is not a class ("Stats is not a class; it is a domain. If this can't be done with the
+current prover then the current prover should change."). Three things stood in the way: a local
+value of a class changed by its own methods, a call of a method that may throw, and a function
+that calls another function of the set (`Measure::greater` calling `Measure::imp::greater`).
+
+**What changed.** Each is read now, with a sample, its cases seen red on the prover before it, and
+the README: `sample/local` (`Bounds`, `larger`: what each method expects of its caller is owed at
+the call), `sample/thrown` (`Pile`, `smaller`, `least_or_throw`: a caller throws what it calls
+throws, nothing caught, and is owed never to unless it declares it), `sample/calls` (`imp_greater`,
+`greater`, a function domain named with its namespaces). The judge proves 47; the suite passes;
+`check-at c9ba28e` passes, gosh proved by it.
+
+**Found on the way.** (1) The README's "not yet" for a call of a method that says `pre` from another
+class was stale: a part's method with a `pre`, called from its whole, already proved. (2) A domain
+that calls a function which uses `MinMax` must itself say `uses MinMax`: what is used is not taken
+through what is used. (3) A test that had stood for "a call of a method that may throw" became one
+for a call of a method that may end the process, the case still refused.
+
+**Changed:** the prover, its samples, suite and README. Not changed: the cache's key, which takes a
+used domain's code where its proof takes only its claims (queue item 49).
+
 ## 2026-11-25 — a part: a class that has-a proved classes, and the rule that spans them
 
 **What happened.** The owner, on another machine: "the two most important limitations is not
