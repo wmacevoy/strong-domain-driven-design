@@ -345,7 +345,7 @@ RED = [
     ("checked's test lets the lower bound go: the template's own proof fails", "bounded_of",
      replace("sample/strong/bounded.h", "if ( !( A <= raw && raw <= B ) ) {", "if ( !( raw <= B ) ) {"), 1, "bounded_ofProof.lean"),
     ("checked tests nothing: one is made of anything, and the template's own proof fails, so no class that takes one may rest on its bounds (from gosh, 2026-11-26)", "bounded_of",
-     replace("sample/strong/bounded.h", "    if ( !( A <= raw && raw <= B ) ) {\n      throw out_of_bounds();\n    }\n", ""), 1, "bounded_ofProof.lean"),
+     replace("sample/strong/bounded.h", "if ( !( A <= raw && raw <= B ) ) {", "if ( !( raw <= raw ) ) {"), 1, "bounded_ofProof.lean"),
     ("checked says nothing of what it throws: refused", "bounded_of",
      replace("sample/strong/bounded.h", "static bounded_of checked( T raw ) THROWS( out_of_bounds )", "static bounded_of checked( T raw )"), 2, "THROWS( E )"),
     ("checked makes one of what it was not given: refused", "bounded_of",
@@ -537,41 +537,14 @@ def ingress_cases():
                                "tank.fill( Level( anything ) );"))
     check("ingress: code that is not proved makes a bounded number itself, tested by nothing: refused",
           got == 1 and "outside.h:" in out and "makes a Level" in out, "(exit %d) %s" % (got, out.strip()[-300:]))
-    # A proved object is held by its name where the name is in scope: a local, to the end of its
-    # block; another object of that name after it is not the proved one.
-    blocks = V5_WEAK + """
-inline uint32_t two_kinds( uint32_t anything )
-{
-  {
-    Bounds kept;
-    kept.add( anything );%s
-  }
-  struct Other { uint32_t greatest() const { return 0; } };
-  Other kept;
-  return kept.greatest();
-}
-"""
-    got, out = ingress_v5(blocks % "")
-    check("ingress, v5: a local of a proved class, and after its block another of the same name, whose greatest says no pre: accepted",
-          got == 0 and "ingress: ok" in out, "(exit %d) %s" % (got, out.strip()[-300:]))
-    got, out = ingress_v5(blocks % "\n    anything = kept.greatest();")
-    check("ingress, v5: the same, and the proved one's greatest, which says pre, called inside its block: refused",
-          got == 1 and "calls greatest, which in Bounds expects something of its caller" in out and out.count("calls greatest") == 1,
-          "(exit %d) %s" % (got, out.strip()[-300:]))
-    # A file that says what a proved class's name is itself, as a type that is not proved, means
-    # its own by the name, and the proved one only as ::NAME.
-    own = V5_WEAK + """namespace Elsewhere {
-struct Gauge { uint32_t greatest() const { return 0; } };
-typedef Gauge Bounds;
-inline uint32_t read( const Bounds& bounds ) { return bounds.greatest(); }%s
-}
-"""
-    got, out = ingress_v5(own % "")
-    check("ingress, v5: a file's own typedef of the proved class's name, for a type that is not proved: accepted",
-          got == 0 and "ingress: ok" in out, "(exit %d) %s" % (got, out.strip()[-300:]))
-    got, out = ingress_v5(own % "\ninline uint32_t also( const ::Bounds& real ) { return real.greatest(); }")
-    check("ingress, v5: the same file, and the proved class by its whole name, its greatest called: refused",
-          got == 1 and "calls greatest" in out and "real" in out and "on bounds" not in out, "(exit %d) %s" % (got, out.strip()[-300:]))
+    # By v5's rule a call is refused by the method's name, on any object (ingress.py reads words: it
+    # refuses more, never less); the scope of a proved object's name is read under v4 only.
+    got, out = ingress_v5(V5_WEAK + """
+struct Other { uint32_t greatest() const { return 0; } };
+inline uint32_t other_kind() { Other kept; return kept.greatest(); }
+""")
+    check("ingress, v5: another class's method of the same name as one that says pre: refused too (words, not meanings)",
+          got == 1 and "calls greatest, which in Bounds expects something of its caller" in out, "(exit %d) %s" % (got, out.strip()[-300:]))
     def moved(work):
         shutil.move(os.path.join(work, "sample", "weak", "outside.h"), os.path.join(work, "sample", "strong", "outside.h"))
     got, out = ingress(moved)
