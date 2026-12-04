@@ -10,7 +10,7 @@ Client: Warren MacEvoy, who is also the owner of gosh and of oopc · Date sent: 
 **v5 (2026-12-04), a draft by the agent, not accepted.** No `_checked`. Code that is not proved calls a
 domain by the same ABI as proved code, and that ABI is safe for any caller by the types it takes; the
 check a weak caller needs is made once, where a strong value is made; `pre` is only in `imp`; a
-throw is declared beside the declaration; and `STRONG_CHECK` goes, a proved `noexcept` in its place. It changes the meaning of SHAPE-4 alone, at the client's word
+throw is declared by `THROWS( E, ... )` in the declaration; and `STRONG_CHECK` goes, a proved `noexcept` in its place. It changes the meaning of SHAPE-4 alone, at the client's word
 (2026-12-04; queue item 48). Everything else is v4's, unchanged; v4 is kept.
 
 **v4 (2026-12-03)** Claims are claims, and proofs are proofs (the client, 2026-12-03:
@@ -90,9 +90,13 @@ Held by: Warren MacEvoy. The holder proposes a change; the client makes it, in a
   ABI is safe for any caller by its types.** An ABI entry takes and gives only strong values (of a
   strong domain's type, whose invariant is proved), values assumed strong (primitives, the standard
   library), and references to them; no raw pointer (a strong window, such as `subarray`, instead);
-  it has no `pre`; and it says beside its declaration whether it throws: `noexcept` where it never
-  does, and otherwise a comment saying what it throws and when (`/* throws NoDataException when x is
-  empty */`). A throw is declared there and nowhere else. The check a weak caller needs is
+  it has no `pre`; and its declaration says what it throws: `noexcept` where it throws nothing, and
+  otherwise `THROWS( E, ... )` in the same place, naming each exception it may throw and no other
+  (`uint32_t least() const THROWS( NoDataException );`). C++ has no such declaration of its own (its
+  `throw( E )` was removed in C++17), so `THROWS` is a macro: it expands to a `noexcept( false )` that
+  makes the compiler check each name is a type derived from `std::exception`; the lint reads the list;
+  and the prover owes that nothing else is thrown. A throw is declared there and nowhere else, and
+  when each is thrown is said by the domain's claims. The check a weak caller needs is
   made once, where a strong value is made: its constructor makes the invariant hold, or throws an
   exception it declares. `pre( condition )` is only in `imp`, where every caller is proved: "pre() is
   only in imp, where they can be proven." A relation between arguments that no type carries is a
@@ -111,7 +115,8 @@ Held by: Warren MacEvoy. The holder proposes a change; the client makes it, in a
   so is refused; an override of a standard base's method (`what()`) is the standard's interface, and
   is let through *(the agent's proposal, (4); client, 2026-12-04: "yes, that's the rule"; how a throw
   is declared, the proved `noexcept`, and the exception that allocates nothing are the agent's, from
-  trying the rule on `hi/`; client, 2026-12-04: "fold 1-3 in")*. And the proving
+  trying the rule on `hi/`; client, 2026-12-04: "fold 1-3 in"; `THROWS`, the client's: "could it be
+  a macro for the linter THROWS(...)?", and "yes." to the agent's form of it)*. And the proving
   enforces it: "the compiler with the prover can. that is the new 'compile' step." *(client,
   2026-11-18)* And where what is proved stands: "strong domains are in the Strong namespace", and
   "the goal is only strong domains (mosh and [ssh] must be weak in the gosh model as a k4)."
