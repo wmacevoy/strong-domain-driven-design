@@ -31,9 +31,9 @@ private:
   uint32_t value;
 
 public:
-  explicit Percent( uint32_t raw ) : value( raw % 101 ) {}
+  explicit Percent( uint32_t raw ) noexcept : value( raw % 101 ) {}
 
-  uint32_t number( void ) const { return value; }
+  uint32_t number( void ) const noexcept { return value; }
 
   bool invariant() const { return value <= MOST; }
 };

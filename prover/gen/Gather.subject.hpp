@@ -30,10 +30,10 @@ private:
   uint64_t got;
 
 public:
-  Gather() : room(), got( 0 ) {}
+  Gather() noexcept : room(), got( 0 ) {}
 
   /* Takes in what there is, into its room; false if nothing could be. */
-  bool gather( void )
+  bool gather( void ) noexcept
   {
     int n = take_in( room, 32 );
     if ( n < 0 ) {
@@ -43,7 +43,7 @@ public:
     return true;
   }
 
-  uint64_t size( void ) const { return got; }
+  uint64_t size( void ) const noexcept { return got; }
 
   bool invariant() const { return got <= 32; }
 };

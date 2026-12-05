@@ -17,10 +17,10 @@ class Seats
   uint32_t taken;  /* how many are taken */
 
 public:
-  Seats() : sat(), used( 0 ), taken( 0 ) {}
+  Seats() noexcept : sat(), used( 0 ), taken( 0 ) {}
 
   /* Seat `at` is taken: false, and nothing changed, if there is no such seat or it is taken. */
-  bool take( uint32_t at )
+  bool take( uint32_t at ) noexcept
   {
     if ( at >= 16 || sat[at] == 1 ) {
       return false;
@@ -34,14 +34,14 @@ public:
   }
 
   /* Whether every seat is taken. */
-  bool full() const
+  bool full() const noexcept
   {
     assert( taken <= used );
     return taken == 16;
   }
 
   /* Every seat is free. */
-  void clear()
+  void clear() noexcept
   {
     memset( sat, 0, sizeof( sat ) );
     used = 0;

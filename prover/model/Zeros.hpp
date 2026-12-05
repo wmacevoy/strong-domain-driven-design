@@ -11,13 +11,13 @@
 
 class Zeros {
 public:
-  Zeros()
+  Zeros() noexcept
   {
     zeros = 0;
     seen = 0;
   }
 
-  void take(Bytes data)
+  void take(Bytes data) noexcept
   {
     for (uint64_t i = 0; i < data.size(); i = i + 1) {
       if (data.at(i) == 0) zeros = zeros + 1;
@@ -25,12 +25,12 @@ public:
     }
   }
 
-  uint64_t getZeros() const
+  uint64_t getZeros() const noexcept
   {
     return zeros;
   }
 
-  uint64_t getSeen() const
+  uint64_t getSeen() const noexcept
   {
     return seen;
   }

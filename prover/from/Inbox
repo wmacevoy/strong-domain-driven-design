@@ -2,3 +2,4 @@ made/inbox.h
 uses bounded_of
 needs strong/bounded.h bounded
 needs made/inbox.h Length
+stands a program's code read as it is written, which takes bytes as a pointer and their number: the number a bounded one

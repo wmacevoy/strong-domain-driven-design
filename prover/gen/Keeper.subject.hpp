@@ -33,14 +33,14 @@ public:
   }
 
   /* 12 bytes: 11 zeros, then b's lowest byte. */
-  Mark( uint32_t b )
+  Mark( uint32_t b ) noexcept
   {
     memset( bytes, 0, sizeof( bytes ) );
     bytes[11] = (unsigned char)( b & 255 );
   }
 
   /* Byte i, or 0 past the end. */
-  uint32_t at( uint64_t i ) const
+  uint32_t at( uint64_t i ) const noexcept
   {
     if ( i >= 12 ) {
       return 0;
@@ -49,7 +49,7 @@ public:
   }
 
   /* Where its 12 bytes begin. */
-  const unsigned char* data() const { return bytes; }
+  const unsigned char* data() const noexcept { return bytes; }
 
   bool invariant() const { return bytes[0] == 0 && bytes[1] == 0 && bytes[2] == 0 && bytes[3] == 0; }
 
@@ -62,7 +62,7 @@ private:
 #include <stdexcept>
 class Keeper {
 public:
-  Keeper() : kept(), count( 0 ) {}
+  Keeper() noexcept : kept(), count( 0 ) {}
 
   /* Keeps the mark of the first 8 bytes of a message of n, whose rest must be 8 bytes more: throws
      where it is shorter than 8, or its rest is not 8. */
@@ -77,7 +77,7 @@ public:
     count = count + 1;
   }
 
-  uint64_t kept_count() const { return count; }
+  uint64_t kept_count() const noexcept { return count; }
 
   bool invariant() const { return kept[0] == 0 && kept[1] == 0 && kept[2] == 0 && kept[3] == 0; }
 

@@ -1,2 +1,3 @@
 made/keeper.h
 uses Mark
+stands a program's code read as it is written, which takes bytes as a pointer and their number: parts of a view handed on

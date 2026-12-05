@@ -23,9 +23,9 @@ namespace Strong { template <uint64_t N, typename Of = void> class fixed { const
 class Bounds
 {
 public:
-  Bounds() : given( false ), lo( 0 ), hi( 0 ) {}
+  Bounds() noexcept : given( false ), lo( 0 ), hi( 0 ) {}
 
-  void add( uint32_t x )
+  void add( uint32_t x ) noexcept
   {
     if ( !given || x < lo ) lo = x;
     if ( !given || x > hi ) hi = x;
@@ -58,5 +58,5 @@ inline uint32_t greater( uint32_t a, uint32_t b )
 
 #include <cstdint>
 namespace Measure {
-inline uint32_t greater( uint32_t a, uint32_t b ) { return imp::greater( a, b ); }
+inline uint32_t greater( uint32_t a, uint32_t b ) noexcept { return imp::greater( a, b ); }
 }

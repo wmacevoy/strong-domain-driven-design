@@ -28,7 +28,8 @@ int main() {
       try {
       std::string h0; in >> h0;
       std::vector<uint8_t> b0 = unhex(h0);
-      me.add(reinterpret_cast<const unsigned char *>(b0.data()), b0.size());
+      Strong::subarray<const unsigned char *> a0(b0.data(), b0.size());
+      me.add(a0);
       std::printf("add - inv=%d\n", (int)me.invariant());
       } catch (int) { std::printf("add pre\n"); }
     }

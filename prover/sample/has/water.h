@@ -10,14 +10,14 @@ class Water
 public:
   static const uint32_t FULL = 1000;
 
-  Water() : ml( FULL ) {}
+  Water() noexcept : ml( FULL ) {}
 
-  uint32_t level() const { return ml; }
+  uint32_t level() const noexcept { return ml; }
 
   /* n ml taken out: they must be there. */
   void take( uint32_t n ) pre( n <= ml ) { ml = ml - n; }
 
-  void fill() { ml = FULL; }
+  void fill() noexcept { ml = FULL; }
 
   bool invariant() const { return ml <= FULL; }
 

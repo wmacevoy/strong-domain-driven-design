@@ -37,10 +37,10 @@ private:
   uint64_t kept;
 
 public:
-  Holder() : held( ROOM ), kept( 0 ) {}
+  Holder() noexcept : held( ROOM ), kept( 0 ) {}
 
   /* Holds the n bytes at p, if there is room; false if not. */
-  bool hold( const unsigned char* p, uint64_t n )
+  bool hold( const unsigned char* p, uint64_t n ) noexcept
   {
     if ( n > held.len() ) {
       return false;
@@ -50,7 +50,7 @@ public:
     return true;
   }
 
-  uint64_t size( void ) const { return kept; }
+  uint64_t size( void ) const noexcept { return kept; }
 
   bool invariant() const { return kept <= ROOM; }
 };

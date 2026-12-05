@@ -8,10 +8,10 @@
 class Jar
 {
 public:
-  Jar() { beans = 0; }
+  Jar() noexcept { beans = 0; }
 
   /* Beans poured in, as many as there is room for. */
-  void add( uint32_t n )
+  void add( uint32_t n ) noexcept
   {
     uint32_t room = 100 - beans;
     if ( n > room ) {
@@ -20,10 +20,10 @@ public:
     beans = beans + n;
   }
 
-  uint32_t count() const { return beans; }
+  uint32_t count() const noexcept { return beans; }
 
   /* How many of n there is room for. */
-  uint32_t roomFor( uint32_t n ) const
+  uint32_t roomFor( uint32_t n ) const noexcept
   {
     uint32_t room = 100 - beans;
     if ( n > room ) return room;

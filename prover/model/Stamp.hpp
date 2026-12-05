@@ -10,10 +10,10 @@
 
 class Stamp {
 public:
-  Stamp() : head(), tail(), kept( 0 ) {}
+  Stamp() noexcept : head(), tail(), kept( 0 ) {}
 
   /* Keeps the 8 bytes at `at` of a message of n bytes; false if they are not all there. */
-  bool keep( const unsigned char* p, uint64_t n, uint64_t at )
+  bool keep( const unsigned char* p, uint64_t n, uint64_t at ) noexcept
   {
     if ( at > n || n - at < 8 ) {
       return false;
@@ -24,7 +24,7 @@ public:
   }
 
   /* Keeps the first 4 bytes of a text of n, if it has them. */
-  void keep_tail( const char* s, uint64_t n )
+  void keep_tail( const char* s, uint64_t n ) noexcept
   {
     if ( n < 4 ) {
       return;
@@ -33,7 +33,7 @@ public:
   }
 
   /* The head's first n bytes made zeros, if it has n; false if not. */
-  bool clear( uint64_t n )
+  bool clear( uint64_t n ) noexcept
   {
     if ( n > 8 ) {
       return false;
@@ -43,11 +43,11 @@ public:
   }
 
   /* The tail's bytes over the head's last 4. */
-  void fold() { memcpy( head + 4, tail, 4 ); }
+  void fold() noexcept { memcpy( head + 4, tail, 4 ); }
 
-  uint32_t first() const { return head[0]; }
+  uint32_t first() const noexcept { return head[0]; }
 
-  uint64_t count() const { return kept; }
+  uint64_t count() const noexcept { return kept; }
 
   bool invariant() const { return true; }
 

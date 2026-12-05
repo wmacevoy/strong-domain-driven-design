@@ -29,7 +29,7 @@ private:
   uint32_t used;
 
 public:
-  Shelf() : slots(), used( 0 ) {}
+  Shelf() noexcept : slots(), used( 0 ) {}
 
   void add( uint32_t v ) pre( used < 8 )
   {
@@ -39,7 +39,7 @@ public:
 
   uint32_t at( uint32_t i ) const pre( i < used ) { return slots[i]; }
 
-  uint32_t first( void ) const
+  uint32_t first( void ) const noexcept
   {
     if ( used == 0 )
       return 0;

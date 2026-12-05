@@ -73,21 +73,21 @@ private:
   uint32_t level;
 
 public:
-  Tank() : marks(), level( 0 ) {}
+  Tank() noexcept : marks(), level( 0 ) {}
 
-  void fill( Level to )
+  void fill( Level to ) noexcept
   {
     marks[to.number()] += 1;
     level = to.number();
   }
 
-  void fill_number( uint32_t n )
+  void fill_number( uint32_t n ) noexcept
   {
     Level to( n % 101 );
     fill( to );
   }
 
-  uint32_t at( void ) const { return level; }
+  uint32_t at( void ) const noexcept { return level; }
 
   bool invariant() const { return level <= FULL; }
 };

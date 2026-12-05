@@ -8,7 +8,7 @@
 
 class Tally {
 public:
-  Tally()
+  Tally() noexcept
   {
     count[0] = 0;
     count[1] = 0;
@@ -17,20 +17,20 @@ public:
     total = 0;
   }
 
-  void see(uint8_t byte)
+  void see(uint8_t byte) noexcept
   {
     uint32_t kind = byte & 3;
     count[kind] = count[kind] + 1;
     total = total + 1;
   }
 
-  uint32_t of(uint32_t kind) const
+  uint32_t of(uint32_t kind) const noexcept
   {
     if (kind >= 4) return 0;
     return count[kind];
   }
 
-  uint32_t getTotal() const
+  uint32_t getTotal() const noexcept
   {
     return total;
   }

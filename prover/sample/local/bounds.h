@@ -16,9 +16,9 @@
 class Bounds
 {
 public:
-  Bounds() : given( false ), lo( 0 ), hi( 0 ) {}
+  Bounds() noexcept : given( false ), lo( 0 ), hi( 0 ) {}
 
-  void add( uint32_t x )
+  void add( uint32_t x ) noexcept
   {
     if ( !given || x < lo ) lo = x;
     if ( !given || x > hi ) hi = x;
@@ -37,7 +37,7 @@ private:
   uint32_t hi;
 };
 
-inline uint32_t larger( uint32_t a, uint32_t b )
+inline uint32_t larger( uint32_t a, uint32_t b ) noexcept
 {
   Bounds bounds;
   bounds.add( a );

@@ -33,6 +33,9 @@ declares() {
     [ -z "$bad" ] || { echo "FAIL: $1: a declaration with no why: $bad (write it as: ends NAME: why)" >&2; exit 1; }
     sed -n 's/^\(ends\|throws\) \([A-Za-z_][A-Za-z_0-9]*\):.*$/--declares \2:\1/p' "$1"
 }
+# "stands WHY" (in from/C, or declares/C of a class of model/): the class is read where it stands, in
+# a program whose text is not shaped here; a raw pointer in its ABI is said, not refused (reader.py, abi_entry).
+with_stands() { if [ -n "$stands" ]; then "$@" --stands "$stands"; else "$@"; fi; }
 before=""      # each domain proved so far in this run, NAME:CXXNAME:KIND: a proof file of a later one may use it
 for c in "$@"; do
     kind=""; cname=""; used=""     # used: the compiled files of each class it uses, which its proof may import
@@ -70,11 +73,13 @@ for c in "$@"; do
         # and "buffer FILE TYPE DATA LEN": a type of that program's, in FILE, that is bytes it owns, made from their number
         needs="$needs $(sed -n 's|^buffer \([^ ]*\) \([^ ]*\) \([^ ]*\) \([^ ]*\)$|--buffer '"$SUBJECT"'/\1:\2:\3:\4|p' "from/$c")"
         decl=$(declares "from/$c")
-        "$PYTHON" "$home/prooc.py" "$source" "--${kind:-class}" "$cname" --as "$c" $uses $needs $decl --invariant-may-be-absent -o gen >/dev/null
+        stands=$(sed -n 's/^stands //p' "from/$c")
+        with_stands "$PYTHON" "$home/prooc.py" "$source" "--${kind:-class}" "$cname" --as "$c" $uses $needs $decl --invariant-may-be-absent -o gen >/dev/null
     else
         source="model/$c.hpp"
         decl=$(declares "declares/$c")
-        "$PYTHON" "$home/prooc.py" "$source" $decl -o gen >/dev/null
+        stands=$( [ -f "declares/$c" ] && sed -n 's/^stands //p' "declares/$c" || true)
+        with_stands "$PYTHON" "$home/prooc.py" "$source" $decl -o gen >/dev/null
     fi
     if [ -n "$READ_ONLY" ]; then echo "READ $c"; continue; fi
     # The cache (the owner, 2026-11-29: "development that checks n domains for the n+1 domain is
@@ -143,6 +148,7 @@ for c in "$@"; do
         echo "the kernel, asked again (leanchecker): accepted"
     } > "build/$c.bundle"
     if grep -q "says NO INVARIANT" "gen/${c}Model.lean"; then inv="; the class says no invariant"; else inv=", the invariant among them"; fi
+    [ -z "$stands" ] || { inv="$inv; read where it stands, its ABI as written: $stands"; echo "read where it stands, its ABI as written: $stands" >> "build/$c.bundle"; }
     if [ -n "$uncompared" ]; then echo "PROVED $c: $(grep -c '^  [A-Za-z_]* : ' "gen/${c}Owed.lean") statements$inv; NOT COMPARED with the C++: $uncompared"; echo "not compared with the C++: $uncompared" >> "build/$c.bundle"
     else echo "PROVED $c: $(grep -c '^  [A-Za-z_]* : ' "gen/${c}Owed.lean") statements; model and C++ agree on $(wc -l < "build/$c.cpp.out") lines$inv"; fi
     "$PYTHON" "$home/review.py" "$c" || echo "REVIEW $c: not made (review.py failed): read the invariant by hand"

@@ -32,7 +32,7 @@ private:
 public:
   explicit Score( uint32_t raw ) pre( raw <= MOST ) : value( raw ) { prooc_pre( raw <= MOST );}
 
-  uint32_t number( void ) const { return value; }
+  uint32_t number( void ) const noexcept { return value; }
 
   bool invariant() const { return value <= MOST; }
 };
@@ -47,21 +47,21 @@ private:
   uint32_t marks;
 
 public:
-  Board() : seen(), marks( 0 ) {}
+  Board() noexcept : seen(), marks( 0 ) {}
 
-  void mark( Score s )
+  void mark( Score s ) noexcept
   {
     seen[s.number()] += 1;
     marks += 1;
   }
 
-  void mark_number( uint32_t n )
+  void mark_number( uint32_t n ) noexcept
   {
     Score s( n % 101 );
     mark( s );
   }
 
-  uint32_t times( Score s ) const { return seen[s.number()]; }
+  uint32_t times( Score s ) const noexcept { return seen[s.number()]; }
 
   bool invariant() const { return true; }
 };

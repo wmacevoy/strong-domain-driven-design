@@ -28,10 +28,10 @@ class Latch
   uint32_t count;
 
 public:
-  Latch() : seen(), count( 0 ) {}
+  Latch() noexcept : seen(), count( 0 ) {}
 
   /* Slot `at` is seen; the process ends if there is no such slot. */
-  void see( uint32_t at )
+  void see( uint32_t at ) noexcept
   {
     assert( at < 16 );
     seen[at] = 1;
@@ -39,7 +39,7 @@ public:
   }
 
   /* Slot `at`, counted round the 16, is seen. */
-  void mark( uint32_t at )
+  void mark( uint32_t at ) noexcept
   {
     uint32_t i = at % 16;
     assert( i < 16 );
@@ -47,5 +47,5 @@ public:
     count++;
   }
 
-  bool saw( uint32_t at ) const { return at < 16 && seen[at] == 1; }
+  bool saw( uint32_t at ) const noexcept { return at < 16 && seen[at] == 1; }
 };

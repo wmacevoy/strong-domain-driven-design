@@ -10,18 +10,18 @@
 
 class Bits {
 public:
-  Bits()
+  Bits() noexcept
   {
     word = 0;
   }
 
-  void put(uint64_t n)
+  void put(uint64_t n) noexcept
   {
     uint64_t one = 1;
     word = word | (one << (n & 63));
   }
 
-  uint64_t has(uint64_t n) const
+  uint64_t has(uint64_t n) const noexcept
   {
     return (word >> (n & 63)) & 1;
   }

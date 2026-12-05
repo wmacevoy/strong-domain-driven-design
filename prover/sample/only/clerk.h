@@ -37,10 +37,10 @@ public:
   std::string who( void ) const { return name; }
 
   /* The ledger's stamp of this clerk, in mark; whether it gave one. */
-  bool stamp( void ) { return ledger_stamp( book, mark, 8 ) >= 0; }
+  bool stamp( void ) noexcept { return ledger_stamp( book, mark, 8 ) >= 0; }
 
   /* One more note, to at most ROOM; how many there are. */
-  uint64_t note( void )
+  uint64_t note( void ) noexcept
   {
     if ( notes < ROOM ) {
       notes = notes + 1;

@@ -33,7 +33,7 @@ private:
 public:
   explicit Score( uint32_t raw ) pre( raw <= MOST ) : value( raw ) { prooc_pre( raw <= MOST );}
 
-  uint32_t number( void ) const { return value; }
+  uint32_t number( void ) const noexcept { return value; }
 
   bool invariant() const { return value <= MOST; }
 };

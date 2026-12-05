@@ -13,7 +13,7 @@
 
 class Ration {
 public:
-  Ration() : stock( 100 ), taken( 0 ) {}
+  Ration() noexcept : stock( 100 ), taken( 0 ) {}
 
   /* Takes n of what is left, and says what is left then; throws if there is not that much. */
   uint32_t take( uint32_t n ) THROWS( std::length_error )
@@ -37,7 +37,7 @@ public:
     taken = 0;
   }
 
-  uint32_t remaining() const { return stock; }
+  uint32_t remaining() const noexcept { return stock; }
 
   /* What is left and what was taken make the whole. */
   bool invariant() const { return stock <= 100 && taken <= 100 && stock + taken == 100; }

@@ -476,6 +476,19 @@ its tests are proved to be at least what the constructor expects. `sample/weak/o
 `Tank` with `Level::checked( n )`, and catches `out_of_bounds`. An exception is a class on
 `std::exception` that allocates nothing, and says only what it is. `STRONG_CHECK`, which ended the
 process, is refused (read under `STRONG_ABI=v4` only).
+
+**The ABI says what it throws, and takes no raw pointer** (since 2026-12-05; REQUIREMENTS_v5
+SHAPE-4). A public method, constructor or function that says no `pre`, outside a namespace `imp`,
+is the ABI: code that is not proved may call it. The reader refuses one whose declaration says
+neither `noexcept` nor `THROWS( E, ... )`, and one that takes or gives a raw pointer: a pointer's
+type says nothing of how many bytes are there, and a window's does (`trusted/subarray.h`;
+`sample/view/envelope.h`, `Checksum` in `sample/wire/frame.h`). A class another uses is asked this
+where it is proved itself. A class read where it stands, in a program whose text is not shaped
+here, says so in `from/C` (or `declares/C`), `stands WHY`: its ABI is that program's as written, so
+each raw pointer in it is said, and not refused, and what is proved says it stands, and why (the
+owner, 2026-12-05: the samples shaped as such code is, `Mark`, `Keeper`, `Label`, `Opener`, `Inbox`,
+`Holder`, `Digits`, `frame_begins`, `Stamp`, are marked; the rest take a window). Nothing of this
+is asked under `STRONG_ABI=v4`.
 `ingress.py CLASS...` is the rule: every line under `SUBJECT` that is not one of the proved
 classes is code that is not proved, and the program is refused if such a line makes a value whose
 constructor says `pre`, or calls a method that does. It is part of proving, as a type error is part
