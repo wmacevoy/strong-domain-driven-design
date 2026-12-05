@@ -1655,8 +1655,9 @@ def abi_entry(cursor):
     `subarray`, does). What is in a namespace `imp` is not the ABI, whatever its access: its callers
     are proved. A class another uses is asked this where it is proved itself, not where it is used.
     Of a class read where it stands in a program whose text is not shaped here (`stands WHY`, its
-    ABI that program's as written) a raw pointer is said, each one, and not refused. Under
-    STRONG_ABI=v4 nothing is asked: v4's way in is a `_checked` name."""
+    ABI that program's as written) a raw pointer is said, each one, and not refused. What is found
+    is refused once the class is read whole (read), so that any other refusal, which says more of
+    what is wrong, comes first. Under STRONG_ABI=v4 nothing is asked: v4's way in is a `_checked` name."""
     if ABI_V4 or OPTIONS.get("used"):
         return
     p = cursor.semantic_parent
@@ -1666,8 +1667,8 @@ def abi_entry(cursor):
         p = p.semantic_parent
     if throws_said(cursor) is None and cursor.exception_specification_kind not in (
             ci.ExceptionSpecificationKind.BASIC_NOEXCEPT, ci.ExceptionSpecificationKind.DYNAMIC_NONE):
-        refuse(cursor, "'%s' is the ABI (public, no `pre`), and its declaration does not say what it throws: "
-                       "noexcept, or THROWS( E, ... )" % cursor.spelling)
+        ABI_FOUND.append((cursor, "'%s' is the ABI (public, no `pre`), and its declaration does not say what it throws: "
+                                  "noexcept, or THROWS( E, ... )" % cursor.spelling))
     raw = (TK.POINTER, TK.MEMBERPOINTER, TK.CONSTANTARRAY, TK.INCOMPLETEARRAY)
     found = [(p, "takes") for p in cursor.get_arguments() if p.type.get_canonical().kind in raw]
     if cursor.kind != CK.CONSTRUCTOR and cursor.result_type.get_canonical().kind in raw:
@@ -1677,8 +1678,8 @@ def abi_entry(cursor):
             sys.stderr.write("prooc: %s: '%s' %s a raw pointer, said and not refused: it stands as written (%s)\n"
                              % (where(c), cursor.spelling, how, OPTIONS["stands"]))
         else:
-            refuse(c, "'%s' is the ABI (public, no `pre`), and %s a raw pointer: a window (subarray) "
-                      "says how many bytes are there, a pointer does not" % (cursor.spelling, how))
+            ABI_FOUND.append((c, "'%s' is the ABI (public, no `pre`), and %s a raw pointer: a window (subarray) "
+                                 "says how many bytes are there, a pointer does not" % (cursor.spelling, how)))
 
 
 def pre_of(cursor, body, name):
@@ -1923,11 +1924,23 @@ def invariant_of(cursor):
     return list(only[0].get_children())[0]
 
 
+ABI_FOUND = []      # what abi_entry found, refused once the class is read whole (abi_entry)
+
+
 def read(cursor):
     """A class, or a function read as a class, as the command reads it: whole, and then what the
     comparison needs of a class template."""
+    del ABI_FOUND[:]
     if cursor.kind == CK.FUNCTION_DECL:
-        return read_function(cursor)
+        k = read_function(cursor)
+    else:
+        k = read_class_for_read(cursor)
+    if ABI_FOUND:
+        refuse(*ABI_FOUND[0])
+    return k
+
+
+def read_class_for_read(cursor):
     k, texts = read_whole(cursor)
     if k.generic:       # what the comparison with the C++ knows how to drive
         for m, text in zip(k.methods, texts):

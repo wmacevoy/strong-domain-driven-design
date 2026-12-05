@@ -14,7 +14,7 @@ refuse, move the samples to a window, and mark those shaped as code read where i
 WHY` in `from/C` (or `declares/C`) marks one: each raw pointer in its ABI is said and not refused,
 and what is proved says it stands. `Envelope` and `Checksum` take a `subarray` now, the first
 samples whose ABI does; Checksum's proof by hand and Envelope's draft held unchanged.
-Six cases of the suite, each seen red on main's prover.
+Six cases of the suite, each seen red on main's prover. What the lint finds is refused once the class is read whole, so that a refusal that says more of what is wrong comes first: refused at once, it hid 54 of the suite's cases behind it. Twelve older cases now say `noexcept` where they take a `pre` or a `THROWS` out, or where their class is meant to be read.
 
 **Found on the way.** (1) More of the samples are shaped as such code than the four first named
 (Mark, Keeper, Label, Opener): Inbox (a pointer whose number is bounded), Holder (a buffer of the

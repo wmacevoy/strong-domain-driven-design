@@ -56,7 +56,7 @@ REFUSED = [
     ("signed bytes read as they are", gauge(extra="  void from(const char *p, unsigned long n) { if (n > 0) level = p[0]; }"), "the type 'char' is not one the model knows"),
     ("a view's pointer moved", gauge(extra="  void from(const unsigned char *p, unsigned long n) { const unsigned char *q = p + 1; if (n > 1) level = q[0]; }"), "made once from a view's own pointer"),
     ("the address of a field, used", gauge(extra="  uint32_t odd() { return *(&level); }"), "operator"),
-    ("a base class", "#pragma once\n#include <cstdint>\nclass B { public: B() {} bool invariant() const { return true; } };\nclass D : public B { public: D() { x = 0; } private: uint32_t x; };\n", "base class"),
+    ("a base class", "#pragma once\n#include <cstdint>\nclass B { public: B() noexcept {} bool invariant() const { return true; } };\nclass D : public B { public: D() { x = 0; } private: uint32_t x; };\n", "base class"),
     ("a global beside the class", gauge() + "uint32_t shared;\n", "at file scope"),
     ("a field the constructor does not assign", gauge(ctor="level = 0;"), "does not assign limit"),
     ("a field read in the constructor", gauge(ctor="level = 0; limit = level;"), "read in the constructor"),
@@ -72,7 +72,7 @@ REFUSED = [
     ("a view handed to something else", "#pragma once\n#include <cstdint>\n#include \"Bytes.hpp\"\nuint64_t other(Bytes d);\nclass A { public: A() { n = 0; }\n  void f(Bytes d) { n = other(d); }\nprivate: uint64_t n; };\n", "at file scope"),
     ("a call to a method written later", gauge(extra="  uint32_t f() { return later(); }\n  uint32_t later() const { return level; }"), "not written before this method"),
     ("a call inside an expression to a method that changes the object", gauge(extra="  uint32_t bump() { level = level + 1; return level; }\n  uint32_t f() { return bump() + 1; }"), "make the call a statement"),
-    ("a parameter of another class, changed", "#pragma once\n#include <cstdint>\nclass P { public: P() { v = 0; } void bump() { v = v + 1; } bool invariant() const { return true; } private: uint32_t v; };\nclass A { public: A() { n = 0; } void f(P p) { p.bump(); n = 0; } bool invariant() const { return true; } private: uint32_t n; };\n", "call expr"),
+    ("a parameter of another class, changed", "#pragma once\n#include <cstdint>\nclass P { public: P() noexcept { v = 0; } void bump() noexcept { v = v + 1; } bool invariant() const { return true; } private: uint32_t v; };\nclass A { public: A() { n = 0; } void f(P p) { p.bump(); n = 0; } bool invariant() const { return true; } private: uint32_t n; };\n", "call expr"),
     ("a parameter of a type that is no class read here", "#pragma once\n#include <cstdint>\nstruct S { int x; };\nclass A { public: A() { n = 0; } void f(S s) { n = 0; } bool invariant() const { return true; } private: uint32_t n; };\n", "at file scope"),
     ("a static member that is not const", gauge(extra="  static uint32_t shared;"), "state outside the object"),
     ("a memset of part of an array", "#pragma once\n#include <cstdint>\n#include <cstring>\nclass A { public: A() { v[0] = 0; v[1] = 0; }\n  void f() { memset(v, 0, 4); }\n  bool invariant() const { return true; }\nprivate: uint32_t v[2]; };\n", "memset( FIELD, BYTE, sizeof( FIELD ) )"),
@@ -219,7 +219,7 @@ RED = [
     ("the C++ no longer tests that there is room: the copy may pass the buffer's end, and the safety proof fails", "Holder",
      replace("sample/held/holder.h", "    if ( n > held.len() ) {\n      return false;\n    }\n", ""), 1, "HolderProof.lean"),
     ("the buffer is made of a number that is not a constant: refused", "Holder",
-     replace("sample/held/holder.h", "Holder() : held( ROOM ), kept( 0 ) {}", "Holder() : held( 2 * ROOM ), kept( 0 ) {}"), 2, "not a literal or a constant"),
+     replace("sample/held/holder.h", "Holder() noexcept : held( ROOM ), kept( 0 ) {}", "Holder() noexcept : held( 2 * ROOM ), kept( 0 ) {}"), 2, "not a literal or a constant"),
     ("as it is: proved, a call of a function outside the program by its contract among them", "Gather", lambda work: None, 0, "PROVED Gather"),
     ("the C++ tells the function outside it has 64 bytes of room where it has 32: the contract is broken, and the safety proof fails", "Gather",
      replace("sample/outside/gather.h", "int n = take_in( room, 32 );", "int n = take_in( room, 64 );"), 1, "GatherProof.lean"),
@@ -349,7 +349,7 @@ RED = [
     ("a method expects too little for what it does (a place up to the number used, not below it): its proof fails", "Shelf",
      replace("sample/stats/grade.h", "pre( i < used )", "pre( i <= used )"), 1, "ShelfProof.lean"),
     ("a method says nothing of what it expects, and reads any place: its proof fails", "Shelf",
-     replace("sample/stats/grade.h", "const pre( i < used ) {", "const {"), 1, "ShelfProof.lean"),
+     replace("sample/stats/grade.h", "const pre( i < used ) {", "const noexcept {"), 1, "ShelfProof.lean"),
     ("as it is, a class template, proved once of every type and bounds, and a class that takes and makes a bounded number", "bounded_of Tank", lambda work: None, 0, "PROVED Tank"),
     ("the template's constructor expects only the upper bound: the template's own proof fails", "bounded_of",
      replace("sample/strong/bounded.h", "pre( A <= raw && raw <= B )", "pre( raw <= B )"), 1, "bounded_ofProof.lean"),
@@ -392,7 +392,7 @@ RED = [
      replace("sample/has/station.h", "if ( water.level() < SHOT || tray.room() < DRIP ) return 0;", "if ( water.level() < SHOT ) return 0;"),
      1, "a proof does not hold (proofs/StationProof.lean)"),
     ("the tray says it has 10 ml more room than it has: the tray is still proved (it keeps its own invariant), and the station is not", "Water Tray Station",
-     replace("sample/has/tray.h", "uint32_t room() const { return FULL - ml; }", "uint32_t room() const { return FULL - ml + 10; }"),
+     replace("sample/has/tray.h", "uint32_t room() const noexcept { return FULL - ml; }", "uint32_t room() const noexcept { return FULL - ml + 10; }"),
      1, "PROVED Tray"),
     ("the station counts two shots for one: the rule that spans it and the tray is broken: the station is not proved", "Water Tray Station",
      replace("sample/has/station.h", "    shots = shots + 1;", "    shots = shots + 2;"), 1, "a proof does not hold (proofs/StationProof.lean)"),
@@ -410,13 +410,13 @@ RED = [
      replace("sample/thrown/pile.h", "  Pile pile;\n  pile.add( a );\n  pile.add( b );\n", "  Pile pile;\n"),
      1, "a proof does not hold (proofs/smallerProof.lean)"),
     ("least_or_throw's THROWS is taken out: it is owed never to throw, which is not so: not proved", "Pile least_or_throw",
-     replace("sample/thrown/pile.h", "inline uint32_t least_or_throw( uint32_t a ) THROWS( std::logic_error )", "inline uint32_t least_or_throw( uint32_t a )"),
+     replace("sample/thrown/pile.h", "inline uint32_t least_or_throw( uint32_t a ) THROWS( std::logic_error )", "inline uint32_t least_or_throw( uint32_t a ) noexcept"),
      1, "least_or_throwProof.lean"),
     ("a throw declared in a file of options (throws least: ...), as v4 did: refused (REQUIREMENTS_v5: by THROWS, and nowhere else)", "Pile",
      replace("from/Pile", "thrown/pile.h\n", "thrown/pile.h\nthrows least: asked before any number was given\n"),
      2, "declares a throw by THROWS"),
     ("Pile::least's THROWS is taken out: it is owed never to throw, which is not so: not proved", "Pile",
-     replace("sample/thrown/pile.h", "  uint32_t least() const THROWS( std::logic_error )", "  uint32_t least() const"),
+     replace("sample/thrown/pile.h", "  uint32_t least() const THROWS( std::logic_error )", "  uint32_t least() const noexcept"),
      1, "PileProof.lean"),
     ("a call that may throw, inside an expression: refused (its throw is passed on only from a statement of its own)", "Pile smaller",
      replace("sample/thrown/pile.h", "  pile.add( b );\n  return pile.least();", "  pile.add( b );\n  return pile.least() + 0;"),
@@ -430,10 +430,10 @@ RED = [
     ("the station is named before a part it has: refused, not guessed", "Water Station Tray",
      lambda work: None, 1, "it uses Tray, which is not proved yet"),
     ("a part is copied: refused (a part is changed by its own methods and nothing else)", "Water Tray Station",
-     replace("sample/has/station.h", "  uint32_t pulled() const { return shots; }", "  uint32_t pulled() const { Tray t = tray; return t.held(); }"),
+     replace("sample/has/station.h", "  uint32_t pulled() const noexcept { return shots; }", "  uint32_t pulled() const noexcept { Tray t = tray; return t.held(); }"),
      2, "a local of a class's type that is not made by its constructor"),
     ("a part left out of the constructor's list (C++ would make it anyway): refused, it is made where it is written", "Water Tray Station",
-     replace("sample/has/station.h", "Station() : water(), tray(), shots( 0 ) {}", "Station() : water(), shots( 0 ) {}"),
+     replace("sample/has/station.h", "Station() noexcept : water(), tray(), shots( 0 ) {}", "Station() noexcept : water(), shots( 0 ) {}"),
      2, "the constructor does not assign tray"),
     ("the C++ says a weaker invariant, level <= limit || true: still proved (the invariant is in the C++, for its reader)", "Gauge",
      replace("model/Gauge.hpp", "return level <= limit;", "return level <= limit || true;"), None, ""),
@@ -442,7 +442,7 @@ RED = [
     ("as it is: proved, a constructor that tests what it is given and throws, and fills and copies its bytes", "Mark", lambda work: None, 0, "PROVED Mark"),
     ("the constructor drops its test of the view's length: the copy may pass the view's end, and its safety proof fails", "Mark",
      lambda work: (replace("sample/made/mark.h", "    if ( n != 8 ) {\n      throw std::length_error( \"a mark is made of 8 bytes\" );\n    }\n", "")(work),
-                   replace("sample/made/mark.h", "  Mark( const char* s, uint64_t n ) THROWS( std::length_error )", "  Mark( const char* s, uint64_t n )")(work)),
+                   replace("sample/made/mark.h", "  Mark( const char* s, uint64_t n ) THROWS( std::length_error )", "  Mark( const char* s, uint64_t n ) noexcept")(work)),
      1, "MarkProof.lean"),
     ("the constructor fills its head with ones: a new object breaks the invariant, and its proof fails", "Mark",
      replace("sample/made/mark.h", "memset( bytes, 0, 4 );", "memset( bytes, 1, 4 );"), 1, "MarkProof.lean"),
@@ -1009,8 +1009,8 @@ def fixed_windows():
 #include <cstdint>
 class A {
 public:
-  A() : n( 0 ) {}
-  void f( Strong::fixed<4> d ) { n = d.at( 0 ); n = n + d.at( %s ); n = n + d.size(); }
+  A() noexcept : n( 0 ) {}
+  void f( Strong::fixed<4> d ) noexcept { n = d.at( 0 ); n = n + d.at( %s ); n = n + d.size(); }
   bool invariant() const { return true; }
 private:
   uint64_t n;
@@ -1041,9 +1041,9 @@ def looping_asks():
 #include <cstdint>
 class C {
 public:
-  C() : n( 0 ) {}
-  void set( uint64_t v ) { n = v; if ( n > 9 ) { n = 9; } }
-  uint64_t steps() const { uint64_t k = 0; for ( uint64_t i = 0; i < n; i = i + 1 ) { k = k + 1; } return k; }
+  C() noexcept : n( 0 ) {}
+  void set( uint64_t v ) noexcept { n = v; if ( n > 9 ) { n = 9; } }
+  uint64_t steps() const noexcept { uint64_t k = 0; for ( uint64_t i = 0; i < n; i = i + 1 ) { k = k + 1; } return k; }
   bool invariant() const { return n <= 9; }
 private:
   uint64_t n;
