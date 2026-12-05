@@ -7,29 +7,29 @@
 
 class Gauge {
 public:
-  Gauge()
+  Gauge() noexcept
   {
     level = 0;
     limit = 1;
   }
 
-  uint32_t get() const
+  uint32_t get() const noexcept
   {
     return level;
   }
 
-  uint32_t getLimit() const
+  uint32_t getLimit() const noexcept
   {
     return limit;
   }
 
-  void set(uint32_t value)
+  void set(uint32_t value) noexcept
   {
     if (value > limit) value = limit;
     level = value;
   }
 
-  void setLimit(uint32_t value)
+  void setLimit(uint32_t value) noexcept
   {
     limit = value;
     if (level > value) level = value;   /* keep level <= limit */

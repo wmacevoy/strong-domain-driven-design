@@ -21,7 +21,7 @@ namespace Strong { template <uint64_t N, typename Of = void> class fixed { const
 #endif
 
 #include <cstdint>
-inline uint32_t fits( uint32_t n, uint32_t room )
+inline uint32_t fits( uint32_t n, uint32_t room ) noexcept
 {
   if ( n > room ) return room;
   return n;

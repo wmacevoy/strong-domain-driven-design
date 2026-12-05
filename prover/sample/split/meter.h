@@ -14,9 +14,9 @@ private:
   uint32_t most;
 
 public:
-  Meter();
-  uint32_t add( uint32_t n );
-  uint32_t value( void ) const;
+  Meter() noexcept;
+  uint32_t add( uint32_t n ) noexcept;
+  uint32_t value( void ) const noexcept;
   bool invariant() const { return reading <= most; }
 };
 

@@ -24,9 +24,9 @@ private:
   uint32_t value;
 
 public:
-  explicit Percent( uint32_t raw ) : value( raw % 101 ) {}
+  explicit Percent( uint32_t raw ) noexcept : value( raw % 101 ) {}
 
-  uint32_t number( void ) const { return value; }
+  uint32_t number( void ) const noexcept { return value; }
 
   bool invariant() const { return value <= MOST; }
 };
@@ -38,15 +38,15 @@ private:
   uint32_t last;
 
 public:
-  Dial() : seen(), last( 0 ) {}
+  Dial() noexcept : seen(), last( 0 ) {}
 
-  void mark( Percent p )
+  void mark( Percent p ) noexcept
   {
     seen[p.number()] += 1;
     last = p.number();
   }
 
-  uint32_t times( Percent p ) const { return seen[p.number()]; }
+  uint32_t times( Percent p ) const noexcept { return seen[p.number()]; }
 
   bool invariant() const { return last <= 100; }
 };

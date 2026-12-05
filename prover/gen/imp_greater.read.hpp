@@ -23,9 +23,9 @@ namespace Strong { template <uint64_t N, typename Of = void> class fixed { const
 class Bounds
 {
 public:
-  Bounds() : given( false ), lo( 0 ), hi( 0 ) {}
+  Bounds() noexcept : given( false ), lo( 0 ), hi( 0 ) {}
 
-  void add( uint32_t x )
+  void add( uint32_t x ) noexcept
   {
     if ( !given || x < lo ) lo = x;
     if ( !given || x > hi ) hi = x;

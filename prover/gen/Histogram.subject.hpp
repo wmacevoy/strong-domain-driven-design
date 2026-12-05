@@ -41,10 +41,10 @@ private:
   }
 
 public:
-  Histogram() : count(), total( 0 ), wrapped( false ) {}
+  Histogram() noexcept : count(), total( 0 ), wrapped( false ) {}
 
   /* One more of this value: false, and nothing counted, if its bin can hold no more. */
-  bool add( uint32_t value )
+  bool add( uint32_t value ) noexcept
   {
     if ( full( value ) ) {
       wrapped = true;
@@ -55,7 +55,7 @@ public:
   }
 
   /* The share of a bin in parts of `parts`; 0 if nothing is counted. */
-  uint32_t share( uint32_t bin, uint32_t parts ) const
+  uint32_t share( uint32_t bin, uint32_t parts ) const noexcept
   {
     if ( total == 0 || bin >= BINS ) {
       return 0;
@@ -63,7 +63,7 @@ public:
     return count[bin] * parts / total;
   }
 
-  uint32_t largest( void ) const
+  uint32_t largest( void ) const noexcept
   {
     uint32_t most = 0;
     for ( uint32_t i = 0; i < BINS; i++ ) {
@@ -74,7 +74,7 @@ public:
     return most;
   }
 
-  void reset( void )
+  void reset( void ) noexcept
   {
     memset( count, 0, sizeof( count ) );
     total = 0;

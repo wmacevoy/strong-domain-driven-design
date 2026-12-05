@@ -4,7 +4,7 @@
 #pragma once
 #include <cstdint>
 
-inline uint32_t fits( uint32_t n, uint32_t room )
+inline uint32_t fits( uint32_t n, uint32_t room ) noexcept
 {
   if ( n > room ) return room;
   return n;

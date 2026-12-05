@@ -14,7 +14,7 @@
 
 class Keeper {
 public:
-  Keeper() : kept(), count( 0 ) {}
+  Keeper() noexcept : kept(), count( 0 ) {}
 
   /* Keeps the mark of the first 8 bytes of a message of n, whose rest must be 8 bytes more: throws
      where it is shorter than 8, or its rest is not 8. */
@@ -29,7 +29,7 @@ public:
     count = count + 1;
   }
 
-  uint64_t kept_count() const { return count; }
+  uint64_t kept_count() const noexcept { return count; }
 
   bool invariant() const { return kept[0] == 0 && kept[1] == 0 && kept[2] == 0 && kept[3] == 0; }
 

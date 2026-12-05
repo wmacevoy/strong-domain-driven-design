@@ -11,10 +11,10 @@
 
 class Fuse {
 public:
-  Fuse() : blows( 0 ) {}
+  Fuse() noexcept : blows( 0 ) {}
 
   /* One more blow; the fourth ends the process. */
-  uint32_t blow()
+  uint32_t blow() noexcept
   {
     if ( blows == 3 ) {
       fprintf( stderr, "the fuse is blown\n" );
@@ -24,7 +24,7 @@ public:
     return blows;
   }
 
-  uint32_t count() const { return blows; }
+  uint32_t count() const noexcept { return blows; }
 
   bool invariant() const { return blows <= 3; }
 

@@ -21,17 +21,17 @@ private:
   uint64_t count;
 
 public:
-  Inbox() : held(), count( 0 ) {}
+  Inbox() noexcept : held(), count( 0 ) {}
 
   /* Keeps the n bytes of p. */
-  void keep( const unsigned char* p, Length n )
+  void keep( const unsigned char* p, Length n ) noexcept
   {
     memcpy( held, p, n.number() );
     count = n.number();
   }
 
   /* Byte i of what is kept, or 0 past it. */
-  uint32_t at( uint64_t i ) const
+  uint32_t at( uint64_t i ) const noexcept
   {
     if ( i >= count ) {
       return 0;

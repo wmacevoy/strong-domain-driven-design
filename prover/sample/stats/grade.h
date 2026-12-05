@@ -26,7 +26,7 @@ private:
 public:
   explicit Score( uint32_t raw ) pre( raw <= MOST ) : value( raw ) {}
 
-  uint32_t number( void ) const { return value; }
+  uint32_t number( void ) const noexcept { return value; }
 
   bool invariant() const { return value <= MOST; }
 };
@@ -38,21 +38,21 @@ private:
   uint32_t marks;
 
 public:
-  Board() : seen(), marks( 0 ) {}
+  Board() noexcept : seen(), marks( 0 ) {}
 
-  void mark( Score s )
+  void mark( Score s ) noexcept
   {
     seen[s.number()] += 1;
     marks += 1;
   }
 
-  void mark_number( uint32_t n )
+  void mark_number( uint32_t n ) noexcept
   {
     Score s( n % 101 );
     mark( s );
   }
 
-  uint32_t times( Score s ) const { return seen[s.number()]; }
+  uint32_t times( Score s ) const noexcept { return seen[s.number()]; }
 
   bool invariant() const { return true; }
 };
@@ -64,7 +64,7 @@ private:
   uint32_t used;
 
 public:
-  Shelf() : slots(), used( 0 ) {}
+  Shelf() noexcept : slots(), used( 0 ) {}
 
   void add( uint32_t v ) pre( used < 8 )
   {
@@ -74,7 +74,7 @@ public:
 
   uint32_t at( uint32_t i ) const pre( i < used ) { return slots[i]; }
 
-  uint32_t first( void ) const
+  uint32_t first( void ) const noexcept
   {
     if ( used == 0 )
       return 0;

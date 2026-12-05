@@ -9,6 +9,7 @@ import clang.cindex as ci
 from clang.cindex import CursorKind as CK, TypeKind as TK
 
 import re
+import sys
 
 import cxx
 from clang_edge import where, Unsupported, operator_of
@@ -1618,12 +1619,12 @@ def used_class(cursor, t):
     if decl.spelling not in USED:
         # whole, bodies too: what its methods are, and that it is in the subset; or what its own `only` says
         theirs = OPTIONS.get("of", {}).get(decl.spelling, {})
-        mine = OPTIONS["only"], OPTIONS["no_invariant"]
-        OPTIONS["only"] = theirs.get("only")
+        mine = OPTIONS["only"], OPTIONS["no_invariant"], OPTIONS.get("used")
+        OPTIONS["only"], OPTIONS["used"] = theirs.get("only"), True
         try:
             USED[decl.spelling] = read_class(decl)
         finally:
-            OPTIONS["only"], OPTIONS["no_invariant"] = mine
+            OPTIONS["only"], OPTIONS["no_invariant"], OPTIONS["used"] = mine
     k = USED[decl.spelling]
     if bool(k.generic) != bool(at) or (at and len(at[1]) != len(k.generic[1])):
         refuse(cursor, "a class template used in a way the generator does not know")
@@ -1644,6 +1645,41 @@ def throws_said(cursor):
     cut = min([i for i in (head.find(b"{"), head.find(b";")) if i >= 0] or [len(head)])
     m = THROWS_SAID.search(head[:cut].decode("utf-8", "replace"))
     return [n.strip() for n in m.group(1).split(",") if n.strip()] if m else None
+
+
+def abi_entry(cursor):
+    """A public method, constructor or function that says no `pre` is the ABI: code that is not
+    proved may call it (REQUIREMENTS_v5 SHAPE-4). So its declaration says what it throws, `noexcept`
+    or `THROWS( E, ... )`, and it takes and gives no raw pointer: what it takes is safe for any
+    caller by its type, and a pointer's type says nothing of how many bytes are there (a window,
+    `subarray`, does). What is in a namespace `imp` is not the ABI, whatever its access: its callers
+    are proved. A class another uses is asked this where it is proved itself, not where it is used.
+    Of a class read where it stands in a program whose text is not shaped here (`stands WHY`, its
+    ABI that program's as written) a raw pointer is said, each one, and not refused. What is found
+    is refused once the class is read whole (read), so that any other refusal, which says more of
+    what is wrong, comes first. Under STRONG_ABI=v4 nothing is asked: v4's way in is a `_checked` name."""
+    if ABI_V4 or OPTIONS.get("used"):
+        return
+    p = cursor.semantic_parent
+    while p is not None and p.kind != CK.TRANSLATION_UNIT:
+        if p.kind == CK.NAMESPACE and p.spelling == "imp":
+            return
+        p = p.semantic_parent
+    if throws_said(cursor) is None and cursor.exception_specification_kind not in (
+            ci.ExceptionSpecificationKind.BASIC_NOEXCEPT, ci.ExceptionSpecificationKind.DYNAMIC_NONE):
+        ABI_FOUND.append((cursor, "'%s' is the ABI (public, no `pre`), and its declaration does not say what it throws: "
+                                  "noexcept, or THROWS( E, ... )" % cursor.spelling))
+    raw = (TK.POINTER, TK.MEMBERPOINTER, TK.CONSTANTARRAY, TK.INCOMPLETEARRAY)
+    found = [(p, "takes") for p in cursor.get_arguments() if p.type.get_canonical().kind in raw]
+    if cursor.kind != CK.CONSTRUCTOR and cursor.result_type.get_canonical().kind in raw:
+        found.append((cursor, "gives"))
+    for c, how in found:
+        if OPTIONS.get("stands"):
+            sys.stderr.write("prooc: %s: '%s' %s a raw pointer, said and not refused: it stands as written (%s)\n"
+                             % (where(c), cursor.spelling, how, OPTIONS["stands"]))
+        else:
+            ABI_FOUND.append((c, "'%s' is the ABI (public, no `pre`), and %s a raw pointer: a window (subarray) "
+                                 "says how many bytes are there, a pointer does not" % (cursor.spelling, how)))
 
 
 def pre_of(cursor, body, name):
@@ -1819,6 +1855,8 @@ def read_method(cursor, klass):
     if body is None:
         refuse(cursor, "a method with no body here: the model is the body")
     pre, m.tested = pre_of(cursor, body, m.name)
+    if not pre and (m.public or cursor.kind == CK.FUNCTION_DECL):
+        abi_entry(cursor)
     m.throws_said = throws_said(cursor)
     m.words = words(body)
     m.throws = any(v.kind == CK.CXX_THROW_EXPR for v in body.walk_preorder())
@@ -1886,11 +1924,23 @@ def invariant_of(cursor):
     return list(only[0].get_children())[0]
 
 
+ABI_FOUND = []      # what abi_entry found, refused once the class is read whole (abi_entry)
+
+
 def read(cursor):
     """A class, or a function read as a class, as the command reads it: whole, and then what the
     comparison needs of a class template."""
+    del ABI_FOUND[:]
     if cursor.kind == CK.FUNCTION_DECL:
-        return read_function(cursor)
+        k = read_function(cursor)
+    else:
+        k = read_class_for_read(cursor)
+    if ABI_FOUND:
+        refuse(*ABI_FOUND[0])
+    return k
+
+
+def read_class_for_read(cursor):
     k, texts = read_whole(cursor)
     if k.generic:       # what the comparison with the C++ knows how to drive
         for m, text in zip(k.methods, texts):
@@ -1986,6 +2036,8 @@ def read_whole(cursor):
             m.usr = c.get_usr()
             m.throws = any(v.kind == CK.CXX_THROW_EXPR for v in d.walk_preorder())
             pre, m.tested = pre_of(d, ([x for x in d.get_children() if x.kind == CK.COMPOUND_STMT] or [None])[0], k.name)
+            if not pre and c.access_specifier == ci.AccessSpecifier.PUBLIC:
+                abi_entry(d)
             m.throws_said = throws_said(d)
             k.ctors.append(m)
             ctors.append((d, pre))
@@ -2002,6 +2054,8 @@ def read_whole(cursor):
             if c.spelling.startswith("operator"):
                 refuse(c, "an operator")
             if gives_bytes(c, k) is not None:
+                if c.access_specifier == ci.AccessSpecifier.PUBLIC:
+                    abi_entry(c)
                 k.gives[c.spelling] = gives_bytes(c, k)      # owed nothing: it reads and writes nothing
             elif c.spelling == "invariant":
                 inv = invariant_of(c)

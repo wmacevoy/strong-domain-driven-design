@@ -16,7 +16,7 @@
 class Label {
 public:
   /* 4 zeros, then v's 8 bytes, the highest first. */
-  Label( uint64_t v )
+  Label( uint64_t v ) noexcept
   {
     uint64_t big = htobe64( v );
     memset( bytes, 0, 4 );
@@ -37,10 +37,10 @@ public:
   std::string text() const { return std::string( bytes + 4, 8 ); }
 
   /* Where its 12 bytes begin. */
-  const char* data() const { return bytes; }
+  const char* data() const noexcept { return bytes; }
 
   /* Its last 8 bytes, as the number they are, the highest first. */
-  uint64_t number() const
+  uint64_t number() const noexcept
   {
     uint64_t v;
     memcpy( &v, bytes + 4, 8 );

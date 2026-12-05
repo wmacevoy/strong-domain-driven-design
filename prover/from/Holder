@@ -1,2 +1,3 @@
 held/holder.h
 buffer held/holder.h Block data len
+stands a program's code read as it is written, which takes bytes as a pointer and their number: a buffer of the program's own type made of them

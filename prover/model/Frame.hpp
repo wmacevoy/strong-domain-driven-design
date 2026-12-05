@@ -10,10 +10,10 @@
 
 class Frame {
 public:
-  Frame() : body( 0 ) {}
+  Frame() noexcept : body( 0 ) {}
 
   /* The bytes a frame of n carries, the head and the tag taken off; 0 if it is too short or too long. */
-  uint64_t carried( uint64_t n )
+  uint64_t carried( uint64_t n ) noexcept
   {
     if ( n < 24 || n > 65536 ) {
       return 0;
@@ -27,7 +27,7 @@ public:
     return (uint64_t)pt_len;
   }
 
-  uint64_t last_body() const { return body; }
+  uint64_t last_body() const noexcept { return body; }
 
   /* The last body was of a frame of at most 65536. */
   bool invariant() const { return body <= 65528; }

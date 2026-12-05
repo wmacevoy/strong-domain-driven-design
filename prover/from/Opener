@@ -1,3 +1,4 @@
 made/opener.h
 uses Mark
 needs made/note.h Note
+stands a program's code read as it is written, which takes bytes as a pointer and their number: a std::string of n bytes from a place

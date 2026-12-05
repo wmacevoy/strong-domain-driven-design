@@ -47,12 +47,12 @@ private:
   }
 
 public:
-  Digits() : at( 0 ), last( 0 ), got( 0 ) {}
+  Digits() noexcept : at( 0 ), last( 0 ), got( 0 ) {}
 
   bool invariant( void ) const { return last <= 9; }
 
   /* The first digit of TEXT; 99 if there is none. */
-  uint64_t first( const char* text, uint64_t n )
+  uint64_t first( const char* text, uint64_t n ) noexcept
   {
     at = 0;
     one( text, n );
@@ -63,7 +63,7 @@ public:
   }
 
   /* The digit after the first byte of TEXT; 99 if there is none. */
-  uint64_t after( const char* text, uint64_t n )
+  uint64_t after( const char* text, uint64_t n ) noexcept
   {
     if ( n < 1 ) {
       return 99;

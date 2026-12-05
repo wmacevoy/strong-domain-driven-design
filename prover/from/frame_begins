@@ -1,1 +1,2 @@
 wire/frame.h function
+stands a program's code read as it is written, which takes bytes as a pointer and their number: as const char*, read through an unsigned char* made from it

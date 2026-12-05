@@ -26,6 +26,6 @@ inline uint32_t greater( uint32_t a, uint32_t b )
 
 }
 
-inline uint32_t greater( uint32_t a, uint32_t b ) { return imp::greater( a, b ); }
+inline uint32_t greater( uint32_t a, uint32_t b ) noexcept { return imp::greater( a, b ); }
 
 }

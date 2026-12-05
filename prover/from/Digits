@@ -1,1 +1,2 @@
 view/digits.h
+stands a program's code read as it is written, which takes bytes as a pointer and their number: a view from a place within the one handed it

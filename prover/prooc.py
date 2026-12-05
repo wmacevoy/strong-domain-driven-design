@@ -67,6 +67,8 @@ def main():
     ap.add_argument("--invariant-may-be-absent", action="store_true",
                     help="a class with no `bool invariant() const` claims nothing of its state (for a class that cannot be changed)")
     ap.add_argument("-o", "--out", default="prover/gen")
+    ap.add_argument("--stands", help="WHY: the class is read where it stands in a program whose text is not shaped here, "
+                                     "so a raw pointer in its ABI is said, not refused (REQUIREMENTS_v5 SHAPE-4)")
     ap.add_argument("--std", default="c++20")
     ap.add_argument("--steps", type=int, default=2000)
     args = ap.parse_args()
@@ -74,6 +76,7 @@ def main():
     OPTIONS["no_invariant"] = args.invariant_may_be_absent
     OPTIONS["only"] = set(args.only.split(",")) if args.only else None
     OPTIONS["defined"] = args.defined
+    OPTIONS["stands"] = args.stands
     OPTIONS["includes"] = args.includes
     OPTIONS["of"] = {}
     for u in args.uses_option:

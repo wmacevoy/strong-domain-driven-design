@@ -23,9 +23,9 @@ namespace Strong { template <uint64_t N, typename Of = void> class fixed { const
 class Pile
 {
 public:
-  Pile() : given( false ), lo( 0 ) {}
+  Pile() noexcept : given( false ), lo( 0 ) {}
 
-  void add( uint32_t x )
+  void add( uint32_t x ) noexcept
   {
     if ( !given || x < lo ) lo = x;
     given = true;
@@ -46,7 +46,7 @@ private:
 
 #include <cstdint>
 #include <stdexcept>
-inline uint32_t smaller( uint32_t a, uint32_t b )
+inline uint32_t smaller( uint32_t a, uint32_t b ) noexcept
 {
   Pile pile;
   pile.add( a );

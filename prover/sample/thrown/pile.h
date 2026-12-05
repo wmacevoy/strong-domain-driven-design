@@ -14,9 +14,9 @@
 class Pile
 {
 public:
-  Pile() : given( false ), lo( 0 ) {}
+  Pile() noexcept : given( false ), lo( 0 ) {}
 
-  void add( uint32_t x )
+  void add( uint32_t x ) noexcept
   {
     if ( !given || x < lo ) lo = x;
     given = true;
@@ -35,7 +35,7 @@ private:
   uint32_t lo;
 };
 
-inline uint32_t smaller( uint32_t a, uint32_t b )
+inline uint32_t smaller( uint32_t a, uint32_t b ) noexcept
 {
   Pile pile;
   pile.add( a );

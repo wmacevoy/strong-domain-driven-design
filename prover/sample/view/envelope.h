@@ -9,6 +9,8 @@
 
 #include <cstdint>
 
+#include "strong/subarray.h"
+
 class Envelope
 {
 private:
@@ -20,35 +22,35 @@ private:
   uint32_t number;
 
 public:
-  Envelope() : got( 0 ), whole( 0 ), body( 0 ), kind( 0 ), length( 0 ), number( 0 ) {}
+  Envelope() noexcept : got( 0 ), whole( 0 ), body( 0 ), kind( 0 ), length( 0 ), number( 0 ) {}
 
   bool invariant( void ) const { return got <= 1 && body <= whole && ( got == 1 || body == 0 ); }
 
-  /* Reads a head from the N bytes of DATA: 1, and it kept, if they begin with one; 0 if not. */
-  uint32_t read( const char* data, uint64_t n )
+  /* Reads a head from the bytes of DATA: 1, and it kept, if they begin with one; 0 if not. */
+  uint32_t read( Strong::subarray<const unsigned char*> data ) noexcept
   {
-    const unsigned char* b = reinterpret_cast<const unsigned char*>( data );
+    const uint64_t n = data.size();
     got = 0;
     whole = n;
     body = 0;
     kind = 0;
     length = 0;
     number = 0;
-    if ( n < 8 || b[0] != 0xA5 ) {
+    if ( n < 8 || data.at( 0 ) != 0xA5 ) {
       return 0;
     }
-    kind = b[1];
-    length = ( static_cast<uint32_t>( b[2] ) << 8 ) | b[3];
-    number = ( static_cast<uint32_t>( b[4] ) << 24 ) | ( static_cast<uint32_t>( b[5] ) << 16 )
-             | ( static_cast<uint32_t>( b[6] ) << 8 ) | b[7];
+    kind = data.at( 1 );
+    length = ( static_cast<uint32_t>( data.at( 2 ) ) << 8 ) | data.at( 3 );
+    number = ( static_cast<uint32_t>( data.at( 4 ) ) << 24 ) | ( static_cast<uint32_t>( data.at( 5 ) ) << 16 )
+             | ( static_cast<uint32_t>( data.at( 6 ) ) << 8 ) | data.at( 7 );
     body = 8;
     got = 1;
     return 1;
   }
 
-  uint32_t kind_of( void ) const { return kind; }
-  uint32_t length_of( void ) const { return length; }
-  uint32_t number_of( void ) const { return number; }
+  uint32_t kind_of( void ) const noexcept { return kind; }
+  uint32_t length_of( void ) const noexcept { return length; }
+  uint32_t number_of( void ) const noexcept { return number; }
 };
 
 #endif

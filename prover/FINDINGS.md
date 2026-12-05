@@ -1,3 +1,33 @@
+## 2026-12-05 — the ABI lint: what weak code may call says what it throws, and takes no raw pointer
+
+**What happened.** v5's ABI rule (SHAPE-4) was in the prover only in part: `THROWS` was read, and
+nothing asked that the ABI say it. Asked of every public method, constructor and function with no
+`pre`, outside `imp`, the rule found 167 places in the prover's own samples: 148 declarations that
+said neither `noexcept` nor `THROWS`, and 19 raw pointers taken or given. Every sample was written
+before v5.
+
+**What changed.** The reader refuses an ABI entry that does not say what it throws, or takes or
+gives a raw pointer (`abi_entry`); a class another uses is asked where it is proved itself, and
+nothing is asked under `STRONG_ABI=v4`. The samples say `noexcept` (116 by a script from what the
+reader reported, Meter's and `greater`'s by hand). For the pointers the owner chose, 2026-12-05:
+refuse, move the samples to a window, and mark those shaped as code read where it stands. `stands
+WHY` in `from/C` (or `declares/C`) marks one: each raw pointer in its ABI is said and not refused,
+and what is proved says it stands. `Envelope` and `Checksum` take a `subarray` now, the first
+samples whose ABI does; Checksum's proof by hand and Envelope's draft held unchanged.
+Six cases of the suite, each seen red on main's prover. What the lint finds is refused once the class is read whole, so that a refusal that says more of what is wrong comes first: refused at once, it hid 54 of the suite's cases behind it. Twelve older cases now say `noexcept` where they take a `pre` or a `THROWS` out, or where their class is meant to be read.
+
+**Found on the way.** (1) More of the samples are shaped as such code than the four first named
+(Mark, Keeper, Label, Opener): Inbox (a pointer whose number is bounded), Holder (a buffer of the
+program's own type made from one), Stamp (bytes of char copied, never read), Digits (a view from a
+place within one, which a window cannot make in proved code) and `frame_begins` (`const char*`
+read through an `unsigned char*`) are each the one sample of a way of reading that the prover keeps
+for code read where it stands; moved to a window, each would have been tested by nothing. They
+stand. (2) `Measure::imp::greater` is a function of `imp`: the rule is not asked of it.
+
+**Not yet:** gosh's own classes under v5 (its batch): its core read where it stands will want
+`stands`, and its `decrypt` (no `noexcept`, and a throw the core declares in no declaration) is a
+question for that batch, not this one.
+
 ## 2026-12-04 — REQUIREMENTS_v5 in the prover: THROWS, no STRONG_CHECK, and bounded made two ways
 
 **What happened.** v5 (accepted 2026-12-04) has no `_checked`: weak and strong code call one ABI, a

@@ -24,10 +24,10 @@ public:
   static const uint32_t SHOT = 30;      /* ml of water a shot takes */
   static const uint32_t DRIP = 10;      /* of it, what lands in the tray */
 
-  Station() : water(), tray(), shots( 0 ) {}
+  Station() noexcept : water(), tray(), shots( 0 ) {}
 
   /* A shot, if the water and the tray allow one: 1 if it is pulled, 0 if not. */
-  uint32_t pull()
+  uint32_t pull() noexcept
   {
     if ( water.level() < SHOT || tray.room() < DRIP ) return 0;
     water.take( SHOT );
@@ -36,15 +36,15 @@ public:
     return 1;
   }
 
-  void emptyTray()
+  void emptyTray() noexcept
   {
     tray.empty();
     shots = 0;
   }
 
-  void refill() { water.fill(); }
+  void refill() noexcept { water.fill(); }
 
-  uint32_t pulled() const { return shots; }
+  uint32_t pulled() const noexcept { return shots; }
 
   bool invariant() const { return shots <= Tray::FULL / DRIP && tray.held() == shots * DRIP; }
 
